@@ -1,11 +1,11 @@
 #pragma once
 
 #include<stdexcept>
-#include<format>
+#include<fmt/format.h>
 
 namespace fa{
 class LexicalException : public std::runtime_error{
 public:
-    explicit LexicalException(const char& c) : std::runtime_error(std::format("unexcept character {}", c)){}
+    explicit LexicalException(const char& c) : std::runtime_error(fmt::format("unexcept character {}", c)){}
 };
 }

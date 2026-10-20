@@ -1,13 +1,13 @@
 add_rules("mode.debug", "mode.release")
 
-set_languages("c++17")
+set_languages("c++20")
 
 add_requires("fmt", "catch2")
 
 target("Fa")
     set_kind("static")
     add_files("src/**.cpp")
-    add_packages("fmt")
+    add_packages("fmt", {public = true})
     set_targetdir("build/main")
     add_includedirs("include", {public = true})
 
