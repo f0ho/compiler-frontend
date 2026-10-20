@@ -1,10 +1,12 @@
 add_rules("mode.debug", "mode.release")
 
+set_languages("c++17")
+
 add_requires("fmt", "catch2")
 
 target("Fa")
-    set_kind("binary")
-    add_files("src/*.cpp")
+    set_kind("static")
+    add_files("src/**.cpp")
     add_packages("fmt")
     set_targetdir("build/main")
     add_includedirs("include", {public = true})

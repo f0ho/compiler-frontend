@@ -1,7 +1,9 @@
 # Xmake cache
 .xmake/
 build/
-
+compile_commands.json
+.cache/
+.clangd
 # MacOS Cache
 .DS_Store
 
