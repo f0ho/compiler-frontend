@@ -1,5 +1,9 @@
 add_rules("mode.debug", "mode.release")
 
+-- 每次构建后自动刷新 compile_commands.json，
+-- 避免 clangd/coc 用到过期的编译参数（例如缺少私有的 -Isrc）。
+add_rules("plugin.compile_commands.autoupdate", {lsp = "clangd"})
+
 set_languages("c++20")
 
 set_warnings("all", "extra")

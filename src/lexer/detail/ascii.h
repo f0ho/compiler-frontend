@@ -11,13 +11,19 @@ namespace fa::detail{
     return c >= '0' && c <= '9';
 }
 
+// 标识符字符：字母、数字、下划线。
+// 注意：它不能用来判断"标识符首字符"（数字也满足），首字符请用 is_letter || '_'。
 [[nodiscard]] constexpr bool is_literal(char c){
-    return is_letter(c) || c == '_';
+    return is_letter(c) || is_number(c) || c == '_';
 }
 
 [[nodiscard]] constexpr bool is_operator(char c){
     return c == '+' || c == '-' || c == '*' || c == '%' || c == '/' ||
            c == '=' || c == '!' || c == '<' || c == '>' ||
            c == '&' || c == '|' || c == '^' || c == '~';
+}
+
+[[nodiscard]] constexpr bool is_bracket(char c){
+    return c == '(' || c == ')' || c == '{' || c == '}';
 }
 }

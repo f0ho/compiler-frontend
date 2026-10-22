@@ -1,9 +1,17 @@
-# Xmake cache
+# Xmake / 构建产物
 .xmake/
 build/
+# 由 xmake 自动生成，且包含本机绝对路径（~/.xmake/packages/...）
 compile_commands.json
+
+# clangd 索引缓存
 .cache/
-.clangd
+
+# Vim 交换文件
+*.swp
+*.swo
+*~
+
 # MacOS Cache
 .DS_Store
 

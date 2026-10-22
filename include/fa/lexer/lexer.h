@@ -18,12 +18,13 @@ class Lexer{
 public:
     explicit Lexer(Source source);
 
-    // 跳过空白后返回下一个 token；输入耗尽时返回 std::nullopt。
+    // 跳过空白与注释后返回下一个 token；输入耗尽时返回 std::nullopt。
     [[nodiscard]] std::optional<Token> next();
 
     // 一次性取出全部 token。
     [[nodiscard]] std::vector<Token> tokenize();
 
+    // 是否已经没有剩余 token（剩下的只有空白/注释也算走到头）。
     [[nodiscard]] bool at_end() const;
 
 private:
@@ -31,11 +32,15 @@ private:
     Token lex_number();
     Token lex_string();
     Token lex_operator();
+    Token lex_bracket();
 
-    void skip_whitespace();
+    // 记录这个 token 之后"是否期待操作数"，供 '+' / '-' 的归属判断使用。
+    void note_token(const Token& token);
 
-    // 当前位置是否"需要一个操作数"：开头，或上一个 token 是运算符。
-    // '+' / '-' 只有在需要操作数的位置才并入数字字面量，否则 "1-2" 会被切成 1 / -2。
+    void skip_trivia();
+    // 跳过空白与注释；传进来的可以是 _it，也可以是 at_end() 用的副本。
+    void advance_trivia(Cursor<char>& it) const;
+
     [[nodiscard]] bool expects_operand() const;
 
     [[nodiscard]] SourceLocation location_of(const char* at = nullptr) const;
@@ -47,6 +52,7 @@ private:
     // _it 里的 span 不会悬空，因此保持 Rule of Zero（不写析构/拷贝/移动）。
     std::unique_ptr<Source> _source;
     Cursor<char> _it;
-    std::optional<TokenType> _prev;
+    // 文件开头视为"需要操作数"，这样 "-1" 的符号会并入数字字面量。
+    bool _operand_expected = true;
 };
 }

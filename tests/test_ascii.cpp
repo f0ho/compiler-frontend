@@ -18,7 +18,19 @@ TEST_CASE("test is_number") {
 TEST_CASE("test is_literal") {
     REQUIRE(is_literal('_'));
     REQUIRE(is_literal('A'));
-    REQUIRE_FALSE(is_literal('2'));
+    // is_literal 是"标识符字符"，包含数字；首字符判断用 is_letter / '_'
+    REQUIRE(is_literal('2'));
+    REQUIRE_FALSE(is_literal('+'));
+    REQUIRE_FALSE(is_literal(' '));
+}
+
+TEST_CASE("test is_bracket") {
+    REQUIRE(is_bracket('('));
+    REQUIRE(is_bracket(')'));
+    REQUIRE(is_bracket('{'));
+    REQUIRE(is_bracket('}'));
+    REQUIRE_FALSE(is_bracket('['));
+    REQUIRE_FALSE(is_bracket('<'));
 }
 
 TEST_CASE("test is_operator") {

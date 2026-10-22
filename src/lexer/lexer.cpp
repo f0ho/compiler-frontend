@@ -11,6 +11,7 @@
 
 namespace fa{
 
+using detail::is_bracket;
 using detail::is_literal;
 using detail::is_number;
 using detail::is_operator;
@@ -58,18 +59,21 @@ Lexer::Lexer(Source source)
 }
 
 std::optional<Token> Lexer::next(){
-    skip_whitespace();
+    skip_trivia();
     if (!_it.has()) return std::nullopt;
 
     const char c = _it.peek();
     std::optional<Token> token;
 
-    if (is_literal(c)){
-        token = lex_identifier();
-    } else if (is_number(c)){
+    // 数字优先于标识符：is_literal 包含数字，先判数字才能保证标识符不以数字开头。
+    if (is_number(c)){
         token = lex_number();
+    } else if (is_literal(c)){
+        token = lex_identifier();
     } else if (c == '\'' || c == '\"'){
         token = lex_string();
+    } else if (is_bracket(c)){
+        token = lex_bracket();
     } else if (c == '.' && _it.has(1) && is_number(_it.peek(1))){
         token = lex_number();
     } else if ((c == '+' || c == '-') && expects_operand() && _it.has(1)){
@@ -84,7 +88,7 @@ std::optional<Token> Lexer::next(){
 
     if (!token) fail(fmt::format("unexpected character '{}'", c));
 
-    _prev = token->type;
+    note_token(*token);
     return token;
 }
 
@@ -95,25 +99,80 @@ std::vector<Token> Lexer::tokenize(){
 }
 
 bool Lexer::at_end() const{
-    // "没有剩余 token"：剩下的只有空白也算走到头（只向前看，不移动游标）。
-    for (std::size_t n = 0; _it.has(n); ++n){
-        const char c = _it.peek(n);
-        if (c != ' ' && c != '\t' && c != '\n' && c != '\r') return false;
-    }
-    return true;
+    // "没有剩余 token"：剩下的只有空白/注释也算走到头（用游标副本向前看，不改 _it）。
+    Cursor<char> probe = _it;
+    advance_trivia(probe);
+    return !probe.has();
 }
 
-void Lexer::skip_whitespace(){
-    while (_it.has()){
-        const char c = _it.peek();
-        if (c != ' ' && c != '\t' && c != '\n' && c != '\r') break;
-        _it.next();
+void Lexer::skip_trivia(){
+    advance_trivia(_it);
+}
+
+void Lexer::advance_trivia(Cursor<char>& it) const{
+    while (it.has()){
+        const char c = it.peek();
+        if (c == ' ' || c == '\t' || c == '\n' || c == '\r'){
+            it.next();
+            continue;
+        }
+        if (c != '/' || !it.has(1)) break;
+
+        if (it.peek(1) == '/'){
+            // 行注释：吃到换行为止（换行留给下一轮跳过）
+            it.next();
+            it.next();
+            while (it.has() && it.peek() != '\n') it.next();
+            continue;
+        }
+
+        if (it.peek(1) == '*'){
+            // 块注释：吃到 "*/" 为止，允许跳行
+            const char* begin = it.ptr();
+            it.next();
+            it.next();
+            bool closed = false;
+            while (it.has()){
+                if (it.peek() == '*' && it.has(1) && it.peek(1) == '/'){
+                    it.next();
+                    it.next();
+                    closed = true;
+                    break;
+                }
+                it.next();
+            }
+            if (!closed) fail("unterminated block comment", begin);
+            continue;
+        }
+
+        break;
     }
 }
 
 bool Lexer::expects_operand() const{
-    if (!_prev.has_value()) return true;
-    return *_prev == TokenType::Operator;
+    return _operand_expected;
+}
+
+void Lexer::note_token(const Token& token){
+    switch (token.type){
+        // 这几个 token 自己就是一个完整的操作数，后面不该再跟带符号的字面量。
+        case TokenType::Variable:
+        case TokenType::String:
+        case TokenType::Bool:
+        case TokenType::Float:
+        case TokenType::Integer:
+            _operand_expected = false;
+            break;
+        // 开括号后面期待操作数，闭括号后面不期待。
+        case TokenType::Bracket:
+            _operand_expected = !(token.value == ")" || token.value == "}");
+            break;
+        // 运算符、关键字（return / if ...）后面期待操作数。
+        case TokenType::Operator:
+        case TokenType::Keyword:
+            _operand_expected = true;
+            break;
+    }
 }
 
 SourceLocation Lexer::location_of(const char* at) const{
@@ -161,6 +220,12 @@ Token Lexer::lex_string(){
         }
     }
     fail("unterminated string literal", begin);
+}
+
+Token Lexer::lex_bracket(){
+    const char* begin = _it.ptr();
+    _it.next();
+    return Token(TokenType::Bracket, std::string_view(begin, 1));
 }
 
 Token Lexer::lex_operator(){
