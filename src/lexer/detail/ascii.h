@@ -1,23 +1,23 @@
 #pragma once
 
-namespace fa{
+// lexer 私有的 ASCII 字符分类，不对外暴露。
+namespace fa::detail{
 
-constexpr bool is_letter(char c){
+[[nodiscard]] constexpr bool is_letter(char c){
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
 }
 
-constexpr bool is_number(char c){
+[[nodiscard]] constexpr bool is_number(char c){
     return c >= '0' && c <= '9';
 }
 
-constexpr bool is_literal(char c){
+[[nodiscard]] constexpr bool is_literal(char c){
     return is_letter(c) || c == '_';
 }
 
-constexpr bool is_operator(char c){
+[[nodiscard]] constexpr bool is_operator(char c){
     return c == '+' || c == '-' || c == '*' || c == '%' || c == '/' ||
            c == '=' || c == '!' || c == '<' || c == '>' ||
            c == '&' || c == '|' || c == '^' || c == '~';
 }
 }
-

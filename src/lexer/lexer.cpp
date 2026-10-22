@@ -1,263 +1,240 @@
 #include "fa/lexer/lexer.h"
 
-#include "fa/common/alpha_helper.h"
+#include<cstddef>
+#include<string>
+#include<utility>
+
+#include<fmt/format.h>
+
 #include "fa/lexer/keywords.h"
-#include "fa/lexer/lexical_exception.h"
+#include "lexer/detail/ascii.h"
 
 namespace fa{
 
-Token Lexer::make_kw_or_var(Cursor<char>& it){
-   const char* begin = it.ptr();
+using detail::is_literal;
+using detail::is_number;
+using detail::is_operator;
 
-   while(it.has() && fa::is_literal(it.peek())) it.next();
+namespace{
 
-   std::string_view word(begin, static_cast<std::size_t>(it.ptr() - begin));
+// 运算符表：最长匹配优先（3 字符 -> 2 字符 -> 1 字符）。
+// 加新运算符只改这里，不改控制流。
+constexpr std::string_view kThreeCharOperators[] = {
+    "<<=", ">>="
+};
 
-   if (word == "true" || word == "false") return Token(TokenType::Bool, word);
+constexpr std::string_view kTwoCharOperators[] = {
+    "++", "--", "+=", "-=", "*=", "/=", "%=", "==", "!=", ">=", "<=",
+    "&&", "||", "&=", "|=", "^=", "<<", ">>"
+};
 
-   return Token(is_keyword(word) ? TokenType::Keyword : TokenType::Variable, word);
-}
+constexpr std::string_view kOneCharOperators[] = {
+    "+", "-", "*", "/", "%", "=", ">", "<", "!", "&", "|", "^", "~", ",", ";"
+};
 
-Token Lexer::make_string(Cursor<char>& it){
-    const char* begin = it.ptr();
-    int state = 0;
-    while(it.has()){
-        char c = it.next();
-        switch (state){
-            case 0:
-                if (c == '\'') state = 1;
-                if (c == '\"') state = 2;
-                break;
-            case 1:
-                if (c == '\'') {
-                    std::string_view word(begin + 1, static_cast<std::size_t>(it.ptr() - begin - 2));
-                    return Token(TokenType::String, word);
-                }
-                break;
-
-            case 2:
-                if (c == '\"') {
-                    std::string_view word(begin + 1, static_cast<std::size_t>(it.ptr() - begin - 2));
-                    return Token(TokenType::String, word);
-                }
+// 尝试在当前位置匹配表中的某个运算符（只看，不移动游标）。
+template <std::size_t N>
+[[nodiscard]] bool match_operator(Cursor<char>& it, const std::string_view (&table)[N],
+                                  std::string_view& matched){
+    for (std::string_view op : table){
+        if (!it.has(op.size() - 1)) continue;
+        bool ok = true;
+        for (std::size_t i = 0; i < op.size(); ++i){
+            if (it.peek(i) != op[i]) { ok = false; break; }
+        }
+        if (ok){
+            matched = op;
+            return true;
         }
     }
-    throw fa::LexicalException('a');
+    return false;
 }
 
-Token Lexer::make_op(Cursor<char>& it){
-    const char* begin = it.ptr();
-    int state = 0;
+}  // namespace
 
-    // 多读了一个字符但无法组成更长的运算符时，回退并返回单字符运算符。
-    auto single = [&it, begin]() {
-        it.put_back();
-        return Token(TokenType::Operator, std::string_view(begin, 1));
-    };
+Lexer::Lexer(Source source)
+    : _source(std::make_unique<Source>(std::move(source))),
+      _it(_source->view()){
+}
 
-    while(it.has()){
-        char c = it.next();
+std::optional<Token> Lexer::next(){
+    skip_whitespace();
+    if (!_it.has()) return std::nullopt;
 
-        switch (state){
-            case 0:
-                switch (c){
-                    case '+': state = 1; break;
-                    case '-': state = 2; break;
-                    case '*': state = 3; break;
-                    case '/': state = 4; break;
-                    case '=': state = 5; break;
-                    case '>': state = 6; break;
-                    case '<': state = 7; break;
-                    case '!': state = 8; break;
-                    case '%': state = 9; break;
-                    case '&': state = 10; break;
-                    case '|': state = 11; break;
-                    case '^': state = 12; break;
-                    case '~': return Token(TokenType::Operator, "~");
-                    case ',': return Token(TokenType::Operator, ",");
-                    case ';': return Token(TokenType::Operator, ";");
-                    default:
-                        it.put_back();
-                        throw fa::LexicalException(c);
-                }
-                break;
+    const char c = _it.peek();
+    std::optional<Token> token;
 
-            case 1:
-                switch (c){
-                    case '+': return Token(TokenType::Operator, "++");
-                    case '=': return Token(TokenType::Operator, "+=");
-                    default: return single();
-                }
-
-            case 2:
-                switch (c){
-                    case '-': return Token(TokenType::Operator, "--");
-                    case '=': return Token(TokenType::Operator, "-=");
-                    default: return single();
-                }
-
-            case 3:
-                switch (c){
-                    case '=': return Token(TokenType::Operator, "*=");
-                    default: return single();
-                }
-
-            case 4:
-                switch (c){
-                    case '=': return Token(TokenType::Operator, "/=");
-                    default: return single();
-                }
-
-            case 5:
-                switch (c){
-                    case '=': return Token(TokenType::Operator, "==");
-                    default: return single();
-                }
-
-            case 6:
-                switch (c){
-                    case '=': return Token(TokenType::Operator, ">=");
-                    case '>': state = 13; break;
-                    default: return single();
-                }
-                break;
-
-            case 7:
-                switch (c){
-                    case '=': return Token(TokenType::Operator, "<=");
-                    case '<': state = 14; break;
-                    default: return single();
-                }
-                break;
-
-            case 8:
-                switch (c){
-                    case '=': return Token(TokenType::Operator, "!=");
-                    default: return single();
-                }
-
-            case 9:
-                switch (c){
-                    case '=': return Token(TokenType::Operator, "%=");
-                    default: return single();
-                }
-
-            case 10:
-                switch (c){
-                    case '&': return Token(TokenType::Operator, "&&");
-                    case '=': return Token(TokenType::Operator, "&=");
-                    default: return single();
-                }
-
-            case 11:
-                switch (c){
-                    case '|': return Token(TokenType::Operator, "||");
-                    case '=': return Token(TokenType::Operator, "|=");
-                    default: return single();
-                }
-
-            case 12:
-                switch (c){
-                    case '=': return Token(TokenType::Operator, "^=");
-                    default: return single();
-                }
-
-            case 13:  // 已读入 ">>"
-                switch (c){
-                    case '=': return Token(TokenType::Operator, ">>=");
-                    default:
-                        it.put_back();
-                        return Token(TokenType::Operator, ">>");
-                }
-
-            case 14:  // 已读入 "<<"
-                switch (c){
-                    case '=': return Token(TokenType::Operator, "<<=");
-                    default:
-                        it.put_back();
-                        return Token(TokenType::Operator, "<<");
-                }
+    if (is_literal(c)){
+        token = lex_identifier();
+    } else if (is_number(c)){
+        token = lex_number();
+    } else if (c == '\'' || c == '\"'){
+        token = lex_string();
+    } else if (c == '.' && _it.has(1) && is_number(_it.peek(1))){
+        token = lex_number();
+    } else if ((c == '+' || c == '-') && expects_operand() && _it.has(1)){
+        // 只有"需要操作数"且后面确实跟着数字（或 '.'+数字）时，符号才属于数字字面量。
+        const char n = _it.peek(1);
+        if (is_number(n) || (n == '.' && _it.has(2) && is_number(_it.peek(2)))){
+            token = lex_number();
         }
     }
 
-    // 输入结束时，当前状态对应的单字符运算符仍然有效。
-    switch (state){
-        case 1: return Token(TokenType::Operator, "+");
-        case 2: return Token(TokenType::Operator, "-");
-        case 3: return Token(TokenType::Operator, "*");
-        case 4: return Token(TokenType::Operator, "/");
-        case 5: return Token(TokenType::Operator, "=");
-        case 6: return Token(TokenType::Operator, ">");
-        case 7: return Token(TokenType::Operator, "<");
-        case 8: return Token(TokenType::Operator, "!");
-        case 9: return Token(TokenType::Operator, "%");
-        case 10: return Token(TokenType::Operator, "&");
-        case 11: return Token(TokenType::Operator, "|");
-        case 12: return Token(TokenType::Operator, "^");
-        case 13: return Token(TokenType::Operator, ">>");
-        case 14: return Token(TokenType::Operator, "<<");
-        default: throw fa::LexicalException('\0');
+    if (!token && (is_operator(c) || c == ',' || c == ';')) token = lex_operator();
+
+    if (!token) fail(fmt::format("unexpected character '{}'", c));
+
+    _prev = token->type;
+    return token;
+}
+
+std::vector<Token> Lexer::tokenize(){
+    std::vector<Token> tokens;
+    while (auto token = next()) tokens.push_back(*token);
+    return tokens;
+}
+
+bool Lexer::at_end() const{
+    // "没有剩余 token"：剩下的只有空白也算走到头（只向前看，不移动游标）。
+    for (std::size_t n = 0; _it.has(n); ++n){
+        const char c = _it.peek(n);
+        if (c != ' ' && c != '\t' && c != '\n' && c != '\r') return false;
+    }
+    return true;
+}
+
+void Lexer::skip_whitespace(){
+    while (_it.has()){
+        const char c = _it.peek();
+        if (c != ' ' && c != '\t' && c != '\n' && c != '\r') break;
+        _it.next();
     }
 }
 
-Token Lexer::make_num(Cursor<char>& it){
-    const char* begin = it.ptr();
+bool Lexer::expects_operand() const{
+    if (!_prev.has_value()) return true;
+    return *_prev == TokenType::Operator;
+}
+
+SourceLocation Lexer::location_of(const char* at) const{
+    const std::string_view text = _source->view();
+    const char* p = at != nullptr ? at : _it.ptr();
+    const std::size_t offset = static_cast<std::size_t>(p - text.data());
+
+    // 只在报错路径上调用，直接从头数行/列即可，不需要缓存。
+    std::size_t line = 1;
+    std::size_t column = 1;
+    for (std::size_t i = 0; i < offset && i < text.size(); ++i){
+        if (text[i] == '\n'){
+            ++line;
+            column = 1;
+        } else {
+            ++column;
+        }
+    }
+    return SourceLocation{.offset = offset, .line = line, .column = column};
+}
+
+void Lexer::fail(std::string message, const char* at) const{
+    throw LexicalException(std::move(message), location_of(at));
+}
+
+Token Lexer::lex_identifier(){
+    const char* begin = _it.ptr();
+    while (_it.has() && is_literal(_it.peek())) _it.next();
+
+    const std::string_view word(begin, static_cast<std::size_t>(_it.ptr() - begin));
+
+    if (word == "true" || word == "false") return Token(TokenType::Bool, word);
+
+    return Token(is_keyword(word) ? TokenType::Keyword : TokenType::Variable, word);
+}
+
+Token Lexer::lex_string(){
+    const char* begin = _it.ptr();
+    const char quote = _it.next();  // 引号由 next() 分派时确认
+
+    while (_it.has()){
+        if (_it.next() == quote){
+            const std::size_t length = static_cast<std::size_t>(_it.ptr() - begin - 2);
+            return Token(TokenType::String, std::string_view(begin + 1, length));
+        }
+    }
+    fail("unterminated string literal", begin);
+}
+
+Token Lexer::lex_operator(){
+    const char* begin = _it.ptr();
+    std::string_view matched;
+
+    if (!match_operator(_it, kThreeCharOperators, matched) &&
+        !match_operator(_it, kTwoCharOperators, matched) &&
+        !match_operator(_it, kOneCharOperators, matched)){
+        fail(fmt::format("unexpected character '{}'", _it.peek()));
+    }
+
+    for (std::size_t i = 0; i < matched.size(); ++i) _it.next();
+    return Token(TokenType::Operator, std::string_view(begin, matched.size()));
+}
+
+Token Lexer::lex_number(){
+    const char* begin = _it.ptr();
     int state = 0;
 
-    // 接受当前已读入的字符（不含结束状态多读的那一个）。
-    auto accept = [begin, &it](TokenType type) {
-        std::string_view value(begin, static_cast<std::size_t>(it.ptr() - begin));
-        return Token(type, value);
+    // 接受已经读入的字符（不含结束状态多读的那一个）。
+    auto accept = [this, begin](TokenType type) {
+        return Token(type, std::string_view(begin, static_cast<std::size_t>(_it.ptr() - begin)));
     };
 
-    // any（既不是数字也不是 '.'）作为结束符：回退它并接受当前数字。
-    auto accept_back = [&accept, &it](TokenType type) {
-        it.put_back();
+    // 结束符不是数字也不是 '.'：回退它并接受当前数字。
+    auto accept_back = [this, &accept](TokenType type) {
+        _it.put_back();
         return accept(type);
     };
 
-    while(it.has()){
-        char c = it.next();
+    while (_it.has()){
+        const char c = _it.next();
 
         switch (state){
             case 0:
                 if (c == '0') state = 1;
                 else if (c == '+' || c == '-') state = 3;
                 else if (c == '.') state = 5;
-                else if (c >= '1' && c <= '9') state = 2;
+                else if (is_number(c)) state = 2;
                 else {
-                    it.put_back();
-                    throw fa::LexicalException(c);
+                    _it.put_back();
+                    fail(fmt::format("unexpected character '{}' in number", c));
                 }
                 break;
 
-            case 1:
+            case 1:  // "0"
                 if (c == '0') state = 1;
-                else if (c >= '1' && c <= '9') state = 2;
+                else if (is_number(c)) state = 2;
                 else if (c == '.') state = 4;
                 else return accept_back(TokenType::Integer);
                 break;
 
-            case 2:
+            case 2:  // "1".."9"
                 if (is_number(c)) state = 2;
                 else if (c == '.') state = 4;
                 else return accept_back(TokenType::Integer);
                 break;
 
-            case 3:
+            case 3:  // "<sign>"
                 if (is_number(c)) state = 2;
                 else if (c == '.') state = 5;
                 else {
-                    it.put_back();
-                    throw fa::LexicalException(c);
+                    _it.put_back();
+                    // 防御性分支：next() 只在符号后面确实有数字时才进到这里。
+                    fail(fmt::format("expected digit or '.' after sign, got '{}'", c));
                 }
                 break;
 
             case 4:  // "<digits>."
                 if (is_number(c)) state = 20;
                 else if (c == '.') {
-                    it.put_back();
-                    throw fa::LexicalException(c);
+                    _it.put_back();
+                    fail("unexpected second '.' in number");
                 }
                 else return accept_back(TokenType::Float);
                 break;
@@ -265,16 +242,17 @@ Token Lexer::make_num(Cursor<char>& it){
             case 5:  // "<sign>."
                 if (is_number(c)) state = 20;
                 else {
-                    it.put_back();
-                    throw fa::LexicalException(c);
+                    _it.put_back();
+                    // 防御性分支：同上。
+                    fail(fmt::format("expected digit after '.', got '{}'", c));
                 }
                 break;
 
             case 20:  // "<digits>.<digits>"
                 if (is_number(c)) state = 20;
                 else if (c == '.') {
-                    it.put_back();
-                    throw fa::LexicalException(c);
+                    _it.put_back();
+                    fail("unexpected second '.' in number");
                 }
                 else return accept_back(TokenType::Float);
                 break;
@@ -287,7 +265,7 @@ Token Lexer::make_num(Cursor<char>& it){
         case 2: return accept(TokenType::Integer);
         case 4:
         case 20: return accept(TokenType::Float);
-        default: throw fa::LexicalException('\0');
+        default: fail("unexpected end of input in number");
     }
 }
 }

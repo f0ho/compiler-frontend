@@ -31,6 +31,7 @@ inline std::ostream& operator<<(std::ostream& os, const TokenType& token_type){
     return os;
 }
 
+// 纯数据载体：value 是 string_view，指向 Source 的 buffer，Source 必须比 Token 活得久。
 struct Token{
     TokenType type;
     std::string_view value;
@@ -42,11 +43,11 @@ struct Token{
         return os;
     }
 
-    bool is_valuable(){
+    [[nodiscard]] bool is_valuable() const {
         return type == TokenType::Variable;
     }
 
-    bool is_scalar(){
+    [[nodiscard]] bool is_scalar() const {
         return type == TokenType::Integer || type == TokenType::Float || type == TokenType::String || type == TokenType::Bool;
     }
 };
