@@ -49,7 +49,5 @@ struct Token{
     bool is_scalar(){
         return type == TokenType::Integer || type == TokenType::Float || type == TokenType::String || type == TokenType::Bool;
     }
-
-
 };
 }
