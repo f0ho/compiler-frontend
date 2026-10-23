@@ -6,44 +6,23 @@
 
 namespace fa{
 
-// 一元运算符出现在操作数的哪一侧。
-enum class OperatorForm{ Binary, Prefix, Postfix };
-
-// 逻辑：表达式优先级表的查询接口。
-// 数据本体是 operator_table.h 里的编译期常量表，这里只做索引、不持有任何状态，
-// 所以成员函数全是 static constexpr —— parser 里能查，测试里也能编译期断言。
+// 二元运算符优先级查询。设计上只保留"优先级"一个维度：
+//
+// 1. 一元运算符（- ! ~ ++ --）不占优先级：parser 在 parse_unary 里递归处理，
+//    不属于"两个操作数之间比大小"的问题。
+// 2. 结合性不记，统一左结合：precedence climbing 里用 `>=` 比较，
+//    a - b - c 自然解析成 (a-b)-c，正是想要的。
+//    唯一代价是链式赋值 a = b = c 会解析成 (a=b)=c 而报错（左侧不是左值），
+//    要写 a = (b = c)。哪天真要支持，才需要加一列 assoc 并把这个比较改成 `>`。
 class PriorityTable{
 public:
-    // 查不到（不是本语言的运算符）返回 nullptr。
-    [[nodiscard]] static constexpr const OperatorInfo* find(std::string_view symbol) noexcept{
-        return find_operator(symbol);
+    // 0（kPrecNone）表示"不是二元运算符"：一元符号、标点、未知符号都返回 0。
+    [[nodiscard]] static constexpr std::int8_t precedence(std::string_view symbol) noexcept{
+        return binary_precedence(symbol);
     }
 
-    // 该符号在该形态下的优先级；kPrecNone(0) 表示"这个形态不合法"。
-    // 例："-" 的 Binary / Prefix 都合法，Postfix 不合法；"!" 只有 Prefix 合法。
-    [[nodiscard]] static constexpr std::int8_t precedence(std::string_view symbol,
-                                                          OperatorForm form) noexcept{
-        const OperatorInfo* info = find_operator(symbol);
-        if (info == nullptr) return kPrecNone;
-
-        switch (form){
-            case OperatorForm::Binary: return info->binary;
-            case OperatorForm::Prefix: return info->prefix;
-            case OperatorForm::Postfix: return info->postfix;
-        }
-        return kPrecNone;
-    }
-
-    [[nodiscard]] static constexpr bool supports(std::string_view symbol,
-                                                 OperatorForm form) noexcept{
-        return precedence(symbol, form) != kPrecNone;
-    }
-
-    // 二元形态是否右结合（"=" 与复合赋值）；非二元符号返回 false。
-    [[nodiscard]] static constexpr bool is_right_associative(std::string_view symbol) noexcept{
-        const OperatorInfo* info = find_operator(symbol);
-        if (info == nullptr || info->binary == kPrecNone) return false;
-        return info->associativity == Associativity::Right;
+    [[nodiscard]] static constexpr bool is_binary(std::string_view symbol) noexcept{
+        return binary_precedence(symbol) != kPrecNone;
     }
 };
 

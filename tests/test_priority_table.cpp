@@ -12,87 +12,60 @@
 
 using namespace fa;
 
-// 证明这套表确实是编译期常量：parser 里可以直接拿优先级做 constexpr/模板参数。
-static_assert(PriorityTable::precedence("*", OperatorForm::Binary) >
-                  PriorityTable::precedence("+", OperatorForm::Binary),
-              "乘法必须比加法紧");
-static_assert(PriorityTable::precedence("=", OperatorForm::Binary) >
-                  PriorityTable::precedence(",", OperatorForm::Binary),
-              "赋值必须比逗号紧");
-static_assert(PriorityTable::precedence("++", OperatorForm::Postfix) >
-                  PriorityTable::precedence("++", OperatorForm::Prefix),
-              "后缀必须比前缀紧");
+// 证明这套表确实是编译期常量：parser 里可以直接拿优先级做 constexpr 判断。
+static_assert(PriorityTable::precedence("*") > PriorityTable::precedence("+"), "乘法必须比加法紧");
+static_assert(PriorityTable::precedence("+") > PriorityTable::precedence("<<"), "加减必须比移位紧");
+static_assert(PriorityTable::precedence("=") > PriorityTable::precedence(","), "赋值必须比逗号紧");
+static_assert(PriorityTable::precedence("=") < PriorityTable::precedence("||"), "赋值必须比逻辑或松");
 
 // 表本身是 constexpr，理论上下面这些断言也可以写成 static_assert；
 // 用 TEST_CASE 是为了失败时能直接看到是哪个符号的优先级不对。
 TEST_CASE("priority table: 二元优先级从松到紧") {
-    using F = OperatorForm;
-    auto binary = [](std::string_view symbol) {
-        return PriorityTable::precedence(symbol, F::Binary);
-    };
+    auto p = [](std::string_view symbol) { return PriorityTable::precedence(symbol); };
 
-    REQUIRE(binary("||") < binary("&&"));
-    REQUIRE(binary("&&") < binary("|"));
-    REQUIRE(binary("|") < binary("^"));
-    REQUIRE(binary("^") < binary("&"));
-    REQUIRE(binary("&") < binary("=="));
-    REQUIRE(binary("==") == binary("!="));
-    REQUIRE(binary("==") < binary("<"));
-    REQUIRE(binary("<") == binary(">="));
-    REQUIRE(binary("<") < binary("<<"));
-    REQUIRE(binary("<<") < binary("+"));
-    REQUIRE(binary("+") == binary("-"));
-    REQUIRE(binary("+") < binary("*"));
-    REQUIRE(binary("*") == binary("%"));
+    REQUIRE(p("||") < p("&&"));
+    REQUIRE(p("&&") < p("|"));
+    REQUIRE(p("|") < p("^"));
+    REQUIRE(p("^") < p("&"));
+    REQUIRE(p("&") < p("=="));
+    REQUIRE(p("==") == p("!="));
+    REQUIRE(p("==") < p("<"));
+    REQUIRE(p("<") == p(">="));
+    REQUIRE(p("<") < p("<<"));
+    REQUIRE(p("<<") < p("+"));
+    REQUIRE(p("+") == p("-"));
+    REQUIRE(p("+") < p("*"));
+    REQUIRE(p("*") == p("%"));
 
-    // 赋值比逻辑或松、比逗号紧（和 C 一致：a = 1, b = 2 解析成 (a=1), (b=2)）
-    REQUIRE(binary("=") < binary("||"));
-    REQUIRE(binary("=") > binary(","));
-    // 复合赋值的优先级与 "=" 相同
-    REQUIRE(binary("+=") == binary("="));
-    REQUIRE(binary("<<=") == binary("="));
+    // 赋值比逻辑或松，比逗号紧
+    REQUIRE(p("=") < p("||"));
+    REQUIRE(p("=") > p(","));
+    // 复合赋值与 "=" 同级
+    REQUIRE(p("+=") == p("="));
+    REQUIRE(p("<<=") == p("="));
 }
 
-TEST_CASE("priority table: 一元与后缀") {
-    using F = OperatorForm;
-
-    // '-', '+' 同时有二元和一元形态；前缀一元比乘法紧。
-    REQUIRE(PriorityTable::supports("-", F::Binary));
-    REQUIRE(PriorityTable::supports("-", F::Prefix));
-    REQUIRE_FALSE(PriorityTable::supports("-", F::Postfix));
-    REQUIRE(PriorityTable::precedence("-", F::Prefix) > PriorityTable::precedence("*", F::Binary));
-
-    // '!' '~' 只有前缀形态
-    for (std::string_view symbol : {"!", "~"}) {
-        REQUIRE_FALSE(PriorityTable::supports(symbol, F::Binary));
-        REQUIRE(PriorityTable::supports(symbol, F::Prefix));
+TEST_CASE("priority table: 一元符号不参与优先级") {
+    // 一元运算符只在 lexer 里有意义，不应该被当成二元运算符
+    for (std::string_view symbol : {"!", "~", "++", "--"}) {
+        INFO("symbol = " << std::string(symbol));
+        REQUIRE(PriorityTable::precedence(symbol) == kPrecNone);
+        REQUIRE_FALSE(PriorityTable::is_binary(symbol));
+        // 但它们仍然是合法运算符（lexer 靠这张表切 token）
+        REQUIRE(is_operator_symbol(symbol));
     }
 
-    // '++' '--' 有前缀和后缀两种一元形态，后缀比前缀紧（a+++b -> (a++)+(b) 的基础）
-    for (std::string_view symbol : {"++", "--"}) {
-        REQUIRE_FALSE(PriorityTable::supports(symbol, F::Binary));
-        REQUIRE(PriorityTable::precedence(symbol, F::Postfix) >
-                PriorityTable::precedence(symbol, F::Prefix));
-    }
+    // '-' '+' 同时是一元也是二元，这里只关心它的二元优先级
+    REQUIRE(PriorityTable::is_binary("-"));
+    REQUIRE(PriorityTable::is_binary("+"));
 
     // 非运算符
     for (std::string_view symbol : {"->", ";", "", "a"}) {
-        REQUIRE_FALSE(PriorityTable::supports(symbol, F::Binary));
-        REQUIRE_FALSE(PriorityTable::supports(symbol, F::Prefix));
-        REQUIRE_FALSE(PriorityTable::supports(symbol, F::Postfix));
-        REQUIRE(PriorityTable::find(symbol) == nullptr);
+        INFO("symbol = " << std::string(symbol));
+        REQUIRE(PriorityTable::precedence(symbol) == kPrecNone);
+        REQUIRE_FALSE(PriorityTable::is_binary(symbol));
+        REQUIRE_FALSE(is_operator_symbol(symbol));
     }
-}
-
-TEST_CASE("priority table: 结合性") {
-    REQUIRE(PriorityTable::is_right_associative("="));
-    REQUIRE(PriorityTable::is_right_associative(">>="));
-    REQUIRE_FALSE(PriorityTable::is_right_associative("+"));
-    REQUIRE_FALSE(PriorityTable::is_right_associative("&&"));
-
-    // 纯一元符号没有二元形态，不该被当成右结合
-    REQUIRE_FALSE(PriorityTable::is_right_associative("!"));
-    REQUIRE_FALSE(PriorityTable::is_right_associative("++"));
 }
 
 TEST_CASE("priority table: 表里的每个符号都能被 lexer 切成同一个 token") {
@@ -131,6 +104,6 @@ TEST_CASE("priority table: lexer 最长匹配") {
         REQUIRE(tokens.size() == 3);
         REQUIRE(tokens[1].type == TokenType::Operator);
         REQUIRE(tokens[1].value == ";");
-        REQUIRE(PriorityTable::find(";") == nullptr);
+        REQUIRE_FALSE(PriorityTable::is_binary(";"));
     }
 }
