@@ -6,6 +6,7 @@
 
 #include<fmt/format.h>
 
+#include "fa/common/operator_table.h"
 #include "fa/lexer/keywords.h"
 #include "lexer/detail/ascii.h"
 
@@ -14,41 +15,20 @@ namespace fa{
 using detail::is_bracket;
 using detail::is_literal;
 using detail::is_number;
-using detail::is_operator;
 
 namespace{
 
-// 运算符表：最长匹配优先（3 字符 -> 2 字符 -> 1 字符）。
-// 加新运算符只改这里，不改控制流。
-constexpr std::string_view kThreeCharOperators[] = {
-    "<<=", ">>="
-};
+// 最长匹配：先按可用字符数从长到短试，命中即返回；只看，不移动游标。
+// 符号集合完全来自 kOperatorTable（operator_table.h），这里不再维护第二份列表。
+[[nodiscard]] std::string_view match_operator(const Cursor<char>& it){
+    std::size_t available = 0;
+    while (available < kMaxOperatorLength && it.has(available)) ++available;
 
-constexpr std::string_view kTwoCharOperators[] = {
-    "++", "--", "+=", "-=", "*=", "/=", "%=", "==", "!=", ">=", "<=",
-    "&&", "||", "&=", "|=", "^=", "<<", ">>"
-};
-
-constexpr std::string_view kOneCharOperators[] = {
-    "+", "-", "*", "/", "%", "=", ">", "<", "!", "&", "|", "^", "~", ",", ";"
-};
-
-// 尝试在当前位置匹配表中的某个运算符（只看，不移动游标）。
-template <std::size_t N>
-[[nodiscard]] bool match_operator(Cursor<char>& it, const std::string_view (&table)[N],
-                                  std::string_view& matched){
-    for (std::string_view op : table){
-        if (!it.has(op.size() - 1)) continue;
-        bool ok = true;
-        for (std::size_t i = 0; i < op.size(); ++i){
-            if (it.peek(i) != op[i]) { ok = false; break; }
-        }
-        if (ok){
-            matched = op;
-            return true;
-        }
+    for (std::size_t length = available; length > 0; --length){
+        const std::string_view candidate(it.ptr(), length);
+        if (is_operator_symbol(candidate)) return candidate;
     }
-    return false;
+    return {};
 }
 
 }  // namespace
@@ -73,7 +53,7 @@ std::optional<Token> Lexer::next(){
     } else if (c == '\'' || c == '\"'){
         token = lex_string();
     } else if (is_bracket(c)){
-        token = lex_bracket();
+        token = lex_punctuation(TokenType::Bracket);
     } else if (c == '.' && _it.has(1) && is_number(_it.peek(1))){
         token = lex_number();
     } else if ((c == '+' || c == '-') && expects_operand() && _it.has(1)){
@@ -84,7 +64,9 @@ std::optional<Token> Lexer::next(){
         }
     }
 
-    if (!token && (is_operator(c) || c == ',' || c == ';')) token = lex_operator();
+    // 运算符集合由 kOperatorTable 决定；';' 是语句分隔符，不在表里，单独处理。
+    if (!token) token = lex_operator();
+    if (!token && c == ';') token = lex_punctuation(TokenType::Operator);
 
     if (!token) fail(fmt::format("unexpected character '{}'", c));
 
@@ -222,22 +204,17 @@ Token Lexer::lex_string(){
     fail("unterminated string literal", begin);
 }
 
-Token Lexer::lex_bracket(){
+Token Lexer::lex_punctuation(TokenType type){
     const char* begin = _it.ptr();
     _it.next();
-    return Token(TokenType::Bracket, std::string_view(begin, 1));
+    return Token(type, std::string_view(begin, 1));
 }
 
-Token Lexer::lex_operator(){
+std::optional<Token> Lexer::lex_operator(){
+    const std::string_view matched = match_operator(_it);
+    if (matched.empty()) return std::nullopt;
+
     const char* begin = _it.ptr();
-    std::string_view matched;
-
-    if (!match_operator(_it, kThreeCharOperators, matched) &&
-        !match_operator(_it, kTwoCharOperators, matched) &&
-        !match_operator(_it, kOneCharOperators, matched)){
-        fail(fmt::format("unexpected character '{}'", _it.peek()));
-    }
-
     for (std::size_t i = 0; i < matched.size(); ++i) _it.next();
     return Token(TokenType::Operator, std::string_view(begin, matched.size()));
 }

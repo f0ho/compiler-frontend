@@ -31,8 +31,10 @@ private:
     Token lex_identifier();
     Token lex_number();
     Token lex_string();
-    Token lex_operator();
-    Token lex_bracket();
+    // 匹配 kOperatorTable 里最长的运算符；当前位置不是运算符时返回 nullopt。
+    [[nodiscard]] std::optional<Token> lex_operator();
+    // 单字符标点：括号、分号。
+    Token lex_punctuation(TokenType type);
 
     // 记录这个 token 之后"是否期待操作数"，供 '+' / '-' 的归属判断使用。
     void note_token(const Token& token);

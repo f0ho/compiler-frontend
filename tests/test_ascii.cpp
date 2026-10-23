@@ -32,16 +32,3 @@ TEST_CASE("test is_bracket") {
     REQUIRE_FALSE(is_bracket('['));
     REQUIRE_FALSE(is_bracket('<'));
 }
-
-TEST_CASE("test is_operator") {
-    REQUIRE(is_operator('+'));
-    REQUIRE(is_operator('*'));
-    REQUIRE_FALSE(is_operator('a'));
-
-    SECTION("bitwise") {
-        REQUIRE(is_operator('&'));
-        REQUIRE(is_operator('|'));
-        REQUIRE(is_operator('^'));
-        REQUIRE(is_operator('~'));
-    }
-}
