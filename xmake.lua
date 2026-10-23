@@ -1,7 +1,5 @@
 add_rules("mode.debug", "mode.release")
 
--- 每次构建后自动刷新 compile_commands.json，
--- 避免 clangd/coc 用到过期的编译参数（例如缺少私有的 -Isrc）。
 add_rules("plugin.compile_commands.autoupdate", {lsp = "clangd"})
 
 set_languages("c++20")
@@ -16,7 +14,6 @@ target("Fa")
     add_packages("fmt", {public = true})
     set_targetdir("build/main")
     add_includedirs("include", {public = true})
-    -- 私有头：src/lexer/detail/*.h 只对本工程可见
     add_includedirs("src", {private = true})
 
 target("compiler_tests")
@@ -26,7 +23,6 @@ target("compiler_tests")
     add_tests("default")
     set_default(false)
     add_packages("catch2")
-    -- 白盒测试需要访问 src/lexer/detail/*.h
     add_includedirs("src", {private = true})
     set_targetdir("build/test")
 

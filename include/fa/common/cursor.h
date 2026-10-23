@@ -24,7 +24,7 @@ public:
     }
 
     void put_back(std::size_t n = 1){
-        if (_i > 0) _i -= n;
+        _i -= _i > n ? n : 0;
     }
 
     const T* ptr() const{
