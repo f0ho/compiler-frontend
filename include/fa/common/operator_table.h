@@ -9,13 +9,17 @@ namespace fa{
 // 运算符表：整个工程里"有哪些运算符、二元优先级多少"的唯一事实来源。
 // lexer 用它做最长匹配切 token，parser 用同一份数据查优先级，
 // 所以新增运算符只改这里，不会出现"lexer 认识、parser 不认识"的漂移。
+//
+// 设计上只保留"优先级"一个维度：
+//   1. 一元运算符（- ! ~ ++ --）不占优先级，由 parser 的 parse_unary 递归处理；
+//   2. 不记结合性，统一左结合：precedence climbing 里用 `>=` 比较，
+//      a - b - c 自然解析成 (a-b)-c。代价是链式赋值要写 a = (b = c)，
+//      哪天真要支持，才需要加一列 assoc 并把比较改成 `>`。
 
 // 优先级：数值越大绑定越紧，0 表示"不是二元运算符"。
 inline constexpr std::int8_t kPrecNone = 0;
 
 // 只记两个字段：符号 + 二元优先级。
-// 一元运算符不占优先级（parser 用递归的 parse_unary 处理），
-// 结合性也不记（统一左结合，见 priority_table.h 的说明）。
 struct OperatorInfo{
     std::string_view symbol;
     std::int8_t precedence = kPrecNone;
@@ -72,10 +76,14 @@ inline constexpr std::size_t kMaxOperatorLength = []{
     return find_operator(symbol) != nullptr;
 }
 
-// 二元优先级；0（kPrecNone）表示不是二元运算符。
-[[nodiscard]] constexpr std::int8_t binary_precedence(std::string_view symbol) noexcept{
+// 二元优先级；0（kPrecNone）表示"不是二元运算符"，包括一元符号、标点、未知符号。
+[[nodiscard]] constexpr std::int8_t precedence(std::string_view symbol) noexcept{
     const OperatorInfo* info = find_operator(symbol);
     return info == nullptr ? kPrecNone : info->precedence;
+}
+
+[[nodiscard]] constexpr bool is_binary(std::string_view symbol) noexcept{
+    return precedence(symbol) != kPrecNone;
 }
 
 }  // namespace fa
