@@ -3,7 +3,7 @@
 #include<optional>
 #include<vector>
 
-#include "fa/lexer/peek_iterator.h"
+#include "fa/lexer/lexer_input.h"
 #include "fa/lexer/lexical_exception.h"
 #include "fa/lexer/source.h"
 #include "fa/lexer/source_location.h"
@@ -33,11 +33,14 @@ private:
     Token lex_string();
     // 匹配运算符表（kPrecedenceTable / kUnaryOperators）里最长的运算符；当前位置不是运算符时返回 nullopt。
     [[nodiscard]] std::optional<Token> lex_operator();
-    // 单字符标点：括号、分号。
+    // 单字符标点：括号、分号、逗号。
     Token lex_punctuation(TokenType type);
 
     // 记录这个 token 之后"是否期待操作数"，供 '+' / '-' 的归属判断使用。
     void note_token(const Token& token);
+
+    // 当前位置是否是一个数字字面量的开头（含符号、'.' 开头的情况）。
+    [[nodiscard]] bool starts_number() const;
 
     [[nodiscard]] bool expects_operand() const;
 
@@ -48,7 +51,7 @@ private:
     // 用 unique_ptr 持有 Source：buffer 地址在移动 Lexer 后仍然有效，
     // _it 里的 span 不会悬空，因此保持 Rule of Zero（不写析构/拷贝/移动）。
     std::unique_ptr<Source> _source;
-    PeekIterator _it;
+    LexerInput _it;
     // 文件开头视为"需要操作数"，这样 "-1" 的符号会并入数字字面量。
     bool _operand_expected = true;
 };

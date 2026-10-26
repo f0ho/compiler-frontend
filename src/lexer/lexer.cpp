@@ -19,7 +19,7 @@ using detail::is_number;
 namespace{
 
 // 最长匹配：先按可用字符数从长到短试，命中即返回；只看，不移动游标。
-[[nodiscard]] std::string_view match_operator(const PeekIterator& it){
+[[nodiscard]] std::string_view match_operator(const LexerInput& it){
     std::size_t available = 0;
     while (available < kMaxOperatorLength && it.has(available)) ++available;
 
@@ -45,7 +45,7 @@ std::optional<Token> Lexer::next(){
     std::optional<Token> token;
 
     // 数字优先于标识符：is_literal 包含数字，先判数字才能保证标识符不以数字开头。
-    if (is_number(c)){
+    if (starts_number()){
         token = lex_number();
     } else if (is_literal(c)){
         token = lex_identifier();
@@ -53,14 +53,6 @@ std::optional<Token> Lexer::next(){
         token = lex_string();
     } else if (is_bracket(c)){
         token = lex_punctuation(TokenType::Bracket);
-    } else if (c == '.' && _it.has(1) && is_number(_it.peek(1))){
-        token = lex_number();
-    } else if ((c == '+' || c == '-') && expects_operand() && _it.has(1)){
-        // 只有"需要操作数"且后面确实跟着数字（或 '.'+数字）时，符号才属于数字字面量。
-        const char n = _it.peek(1);
-        if (is_number(n) || (n == '.' && _it.has(2) && is_number(_it.peek(2)))){
-            token = lex_number();
-        }
     }
 
     // 运算符集合由 kPrecedenceTable / kUnaryOperators 决定；
@@ -82,9 +74,21 @@ std::vector<Token> Lexer::tokenize(){
 
 bool Lexer::at_end() const{
     // "没有剩余 token"：剩下的只有空白/注释也算走到头（用游标副本向前看，不改 _it）。
-    PeekIterator probe = _it;
+    LexerInput probe = _it;
     probe.skip_trivia();
     return !probe.has();
+}
+
+bool Lexer::starts_number() const{
+    const char c = _it.peek();
+    if (is_number(c)) return true;
+    if (c == '.') return _it.has(1) && is_number(_it.peek(1));
+    if (c != '+' && c != '-') return false;
+
+    // 只有"需要操作数"且后面确实跟着数字（或 '.'+数字）时，符号才属于数字字面量。
+    if (!expects_operand() || !_it.has(1)) return false;
+    const char n = _it.peek(1);
+    return is_number(n) || (n == '.' && _it.has(2) && is_number(_it.peek(2)));
 }
 
 bool Lexer::expects_operand() const{

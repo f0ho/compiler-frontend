@@ -1,20 +1,20 @@
-#include "fa/lexer/peek_iterator.h"
+#include "fa/lexer/lexer_input.h"
 
 #include "fa/lexer/lexical_exception.h"
 
 namespace fa{
 
-PeekIterator::PeekIterator(std::span<const char> source) : _cursor(source){}
+LexerInput::LexerInput(std::span<const char> source) : _cursor(source){}
 
-bool PeekIterator::has(std::size_t n) const{
+bool LexerInput::has(std::size_t n) const{
     return _cursor.has(n);
 }
 
-char PeekIterator::peek(std::size_t n) const{
+char LexerInput::peek(std::size_t n) const{
     return _cursor.peek(n);
 }
 
-char PeekIterator::next(){
+char LexerInput::next(){
     const char c = _cursor.next();
     if (c == '\n'){
         ++_line;
@@ -25,17 +25,7 @@ char PeekIterator::next(){
     return c;
 }
 
-PeekIterator::Checkpoint PeekIterator::checkpoint() const{
-    return Checkpoint{_cursor.position(), _line, _column};
-}
-
-void PeekIterator::restore(Checkpoint checkpoint){
-    _cursor.seek(checkpoint.position);
-    _line = checkpoint.line;
-    _column = checkpoint.column;
-}
-
-void PeekIterator::skip_trivia(){
+void LexerInput::skip_trivia(){
     while (has()){
         const char c = peek();
         if (c == ' ' || c == '\t' || c == '\n' || c == '\r'){
@@ -76,19 +66,19 @@ void PeekIterator::skip_trivia(){
     }
 }
 
-SourceLocation PeekIterator::location() const{
+SourceLocation LexerInput::location() const{
     return SourceLocation{.offset = _cursor.position(), .line = _line, .column = _column};
 }
 
-std::size_t PeekIterator::position() const{
+std::size_t LexerInput::position() const{
     return _cursor.position();
 }
 
-const char* PeekIterator::ptr() const{
+const char* LexerInput::ptr() const{
     return _cursor.ptr();
 }
 
-std::span<const char> PeekIterator::rest() const{
+std::span<const char> LexerInput::rest() const{
     return _cursor.rest();
 }
 }

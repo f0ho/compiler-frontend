@@ -4,7 +4,7 @@
 #include<catch2/catch_test_macros.hpp>
 
 #include<fa/lexer/lexical_exception.h>
-#include<fa/lexer/peek_iterator.h>
+#include<fa/lexer/lexer_input.h>
 
 using namespace fa;
 
@@ -16,9 +16,9 @@ std::span<const char> chars_of(const std::string& text){
 
 }  // namespace
 
-TEST_CASE("peek iterator: peek / next / has") {
+TEST_CASE("lexer input: peek / next / has") {
     const std::string text = "abc";
-    PeekIterator it(chars_of(text));
+    LexerInput it(chars_of(text));
 
     REQUIRE(it.has());
     REQUIRE(it.has(2));
@@ -34,9 +34,9 @@ TEST_CASE("peek iterator: peek / next / has") {
     REQUIRE_FALSE(it.has());
 }
 
-TEST_CASE("peek iterator: tracks source location") {
+TEST_CASE("lexer input: tracks source location") {
     const std::string text = "a\nb";
-    PeekIterator it(chars_of(text));
+    LexerInput it(chars_of(text));
 
     CHECK(it.location().offset == 0);
     CHECK(it.location().line == 1);
@@ -54,25 +54,9 @@ TEST_CASE("peek iterator: tracks source location") {
     CHECK(it.location().column == 2);
 }
 
-TEST_CASE("peek iterator: checkpoint restores position and location") {
-    const std::string text = "a\nb";
-    PeekIterator it(chars_of(text));
-
-    const PeekIterator::Checkpoint start = it.checkpoint();
-    CHECK(it.next() == 'a');
-    CHECK(it.next() == '\n');
-    CHECK(it.location().line == 2);
-
-    it.restore(start);
-    CHECK(it.position() == 0);
-    CHECK(it.location().line == 1);
-    CHECK(it.location().column == 1);
-    CHECK(it.peek() == 'a');
-}
-
-TEST_CASE("peek iterator: ptr / rest / position") {
+TEST_CASE("lexer input: ptr / rest / position") {
     const std::string text = "abc";
-    PeekIterator it(chars_of(text));
+    LexerInput it(chars_of(text));
 
     CHECK(it.ptr() == text.data());
     CHECK(it.position() == 0);
@@ -85,9 +69,9 @@ TEST_CASE("peek iterator: ptr / rest / position") {
     CHECK(it.rest()[0] == 'b');
 }
 
-TEST_CASE("peek iterator: skips whitespace, line comments and block comments") {
+TEST_CASE("lexer input: skips whitespace, line comments and block comments") {
     const std::string text = "  // line\n /* block\n */ a";
-    PeekIterator it(chars_of(text));
+    LexerInput it(chars_of(text));
 
     it.skip_trivia();
 
@@ -97,17 +81,17 @@ TEST_CASE("peek iterator: skips whitespace, line comments and block comments") {
     CHECK(it.location().column == 5);
 }
 
-TEST_CASE("peek iterator: does not skip division") {
+TEST_CASE("lexer input: does not skip division") {
     const std::string text = "a / b";
-    PeekIterator it(chars_of(text));
+    LexerInput it(chars_of(text));
 
     it.skip_trivia();
     CHECK(it.peek() == 'a');
 }
 
-TEST_CASE("peek iterator: unterminated block comment carries its location") {
+TEST_CASE("lexer input: unterminated block comment carries its location") {
     const std::string text = "a\n/* abc";
-    PeekIterator it(chars_of(text));
+    LexerInput it(chars_of(text));
 
     CHECK(it.next() == 'a');
     try{

@@ -13,23 +13,13 @@ namespace fa{
 //   peek/next/has  字符窥视与前进
 //   location       维护 offset / line / column
 //   skip_trivia    跳过空白、行注释、块注释
-//   checkpoint     记录位置，用于有限回溯（同时恢复行列号）
-class PeekIterator{
+class LexerInput{
 public:
-    struct Checkpoint{
-        std::size_t position;
-        std::size_t line;
-        std::size_t column;
-    };
-
-    explicit PeekIterator(std::span<const char> source);
+    explicit LexerInput(std::span<const char> source);
 
     [[nodiscard]] bool has(std::size_t n = 0) const;
     [[nodiscard]] char peek(std::size_t n = 0) const;
     char next();
-
-    [[nodiscard]] Checkpoint checkpoint() const;
-    void restore(Checkpoint checkpoint);
 
     // 跳过空白与注释。未闭合的块注释会抛出 LexicalException。
     void skip_trivia();

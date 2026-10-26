@@ -4,7 +4,7 @@
 
 namespace fa{
 // 非拥有、连续内存上的随机访问游标。
-// 只负责最基础的索引操作；更安全的 peek/checkpoint 语义见 PeekIterator。
+// 只负责最基础的索引操作；行列号与 trivia 跳过见 LexerInput。
 template<typename T>
 class Cursor{
     std::span<const T> _s;
@@ -32,10 +32,6 @@ public:
 
     [[nodiscard]] std::size_t position() const{
         return _i;
-    }
-
-    void seek(std::size_t position){
-        _i = position < _s.size() ? position : _s.size();
     }
 
     [[nodiscard]] const T* ptr() const{
