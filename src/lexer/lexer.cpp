@@ -19,7 +19,6 @@ using detail::is_number;
 namespace{
 
 // 最长匹配：先按可用字符数从长到短试，命中即返回；只看，不移动游标。
-// 符号集合完全来自 kOperatorTable（operator_table.h），这里不再维护第二份列表。
 [[nodiscard]] std::string_view match_operator(const Cursor<char>& it){
     std::size_t available = 0;
     while (available < kMaxOperatorLength && it.has(available)) ++available;

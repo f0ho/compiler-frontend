@@ -1,13 +1,27 @@
 #pragma once
 
-#include<vector>
-#include<memory>
-#include<string_view>
+#include <memory>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 #include "fa/lexer/token.h"
-#include "fa/parser/ast_node_types.h"
 
-namespace fa{
+namespace fa {
+
+enum class ASTNodeType {
+    KBlock,
+    KBinary_Expr, // 1 + 1
+    KUnary_Expr,  // ++i
+    KValable,
+    KScalar,
+    KIf_Stmt,
+    KWhile_Stmt,
+    KFor_Stmt,
+    KAssign_Stmt,
+    KFunction_Declare_Stmt,
+    KDeclare_Stmt
+};
 
 class ASTNode {
 public:
@@ -17,89 +31,86 @@ public:
     std::string_view _lable;
     ASTNodeType _type;
 
-    explicit ASTNode(Token tk) :_tk(tk), _lable(tk.value){}
+    explicit ASTNode(Token tk) : _tk(std::move(tk)), _lable(_tk.value) {}
 
-    explicit ASTNode(Token tk, std::string_view lable, ASTNodeType type) : _tk(tk), _lable(lable), _type(type) {}
+    ASTNode(Token tk, std::string_view lable, ASTNodeType type)
+        : _tk(std::move(tk)), _lable(lable), _type(type) {}
 
-    void add_child(std::unique_ptr<ASTNode> node){
-        node->parent = this;
+    virtual ~ASTNode() = default;
+
+    void add_child(std::unique_ptr<ASTNode> node) {
+        if (node) {
+            node->parent = this;
+        }
         children.push_back(std::move(node));
     }
 
-    auto get_child(int index) {
-        return std::move(children[index]);
-    }
-
+    std::unique_ptr<ASTNode> get_child(int index) { return std::move(children[index]); }
 };
 
-
-class Factor : public ASTNode{
-    public:
-        explicit Factor(Token tk, std::string_view lable, ASTNodeType type) : ASTNode(tk, lable,type){}
-};
-
-
-class Stmt : public ASTNode{
+class Factor : public ASTNode {
 public:
-    explicit Stmt(Token tk, std::string_view lable, ASTNodeType type): ASTNode(tk, lable, type){}
+    Factor(Token tk, std::string_view lable, ASTNodeType type)
+        : ASTNode(std::move(tk), lable, type) {}
 };
 
-
-class Expr : public ASTNode{
-    public:
-        explicit Expr(Token tk) : ASTNode(tk){}
-
-};
-
-
-class Scalar : public Factor{
-    public:
-        explicit Scalar(Token tk) : Factor(tk, nullptr, ASTNodeType::KScalar){}
-};
-
-
-class Varible : public Factor{
-    public:
-        explicit Varible(Token tk) : Factor(tk, nullptr, ASTNodeType::KValable){}
-};
-
-
-class Block : public Stmt{
+class Stmt : public ASTNode {
 public:
-    explicit Block(Token tk) : Stmt(tk, "block", ASTNodeType::KBlock){}
-
+    Stmt(Token tk, std::string_view lable, ASTNodeType type)
+        : ASTNode(std::move(tk), lable, type) {}
 };
 
-
-class IfStmt : public Stmt{
+class Expr : public ASTNode {
 public:
-    explicit IfStmt(Token tk) : Stmt(tk, "if", ASTNodeType::KIf_Stmt){}
-
+    explicit Expr(Token tk) : ASTNode(std::move(tk)) {}
 };
 
-class AssignStmt : public Stmt{
+class Scalar : public Factor {
 public:
-    explicit AssignStmt(Token tk) : Stmt(tk, "assign", ASTNodeType::KAssign_Stmt){}
-
-
+    explicit Scalar(Token tk) : Factor(std::move(tk), std::string_view{}, ASTNodeType::KScalar) {}
 };
 
-class DeclareStmt : public Stmt{
+class Varible : public Factor {
 public:
-    explicit DeclareStmt(Token tk) : Stmt(tk, "declare", ASTNodeType::KFunction_Declare_Stmt){}
-
+    explicit Varible(Token tk)
+        : Factor(std::move(tk), std::string_view{}, ASTNodeType::KValable) {}
 };
-class ForStmt : public Stmt{
+
+class Block : public Stmt {
 public:
-    explicit ForStmt(Token tk) : Stmt(tk, "for", ASTNodeType::KFor_Stmt){}
-};
-class FunctionDeclareStmt : public Stmt{
-    public:
-        explicit FunctionDeclareStmt(Token tk) : Stmt(tk, "fn", ASTNodeType::KFunction_Declare_Stmt) {}
+    explicit Block(Token tk) : Stmt(std::move(tk), "block", ASTNodeType::KBlock) {}
 };
 
-class Progrem : public Block{
-    public:
-        explicit Progrem(Token tk) : Block(tk){}
+class IfStmt : public Stmt {
+public:
+    explicit IfStmt(Token tk) : Stmt(std::move(tk), "if", ASTNodeType::KIf_Stmt) {}
 };
-}
+
+class AssignStmt : public Stmt {
+public:
+    explicit AssignStmt(Token tk) : Stmt(std::move(tk), "assign", ASTNodeType::KAssign_Stmt) {}
+};
+
+class DeclareStmt : public Stmt {
+public:
+    explicit DeclareStmt(Token tk)
+        : Stmt(std::move(tk), "declare", ASTNodeType::KDeclare_Stmt) {}
+};
+
+class ForStmt : public Stmt {
+public:
+    explicit ForStmt(Token tk) : Stmt(std::move(tk), "for", ASTNodeType::KFor_Stmt) {}
+};
+
+class FunctionDeclareStmt : public Stmt {
+public:
+    explicit FunctionDeclareStmt(Token tk)
+        : Stmt(std::move(tk), "fn", ASTNodeType::KFunction_Declare_Stmt) {}
+};
+
+class Progrem : public Block {
+public:
+    explicit Progrem(Token tk) : Block(std::move(tk)) {}
+};
+
+} // namespace fa
