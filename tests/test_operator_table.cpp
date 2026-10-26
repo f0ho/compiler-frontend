@@ -33,6 +33,14 @@ static_assert(precedence(",") == kPrecNone, "',' 不是二元运算符");
 static_assert(!is_binary(","), "',' 不是二元运算符");
 static_assert(!is_operator_symbol(","), "',' 不进运算符表");
 
+// 前缀一元运算符：parser 不再自己写一份符号列表，只问这张表。
+static_assert(is_prefix_unary("!") && is_prefix_unary("~"), "! ~ 可作前缀");
+static_assert(is_prefix_unary("++") && is_prefix_unary("--"), "++ -- 可作前缀");
+static_assert(is_prefix_unary("+") && is_prefix_unary("-"), "+ - 可作正负号");
+static_assert(!is_prefix_unary("=="), "比较运算符不能当前缀");
+static_assert(!is_prefix_unary("*"), "* 不能当前缀");
+static_assert(!is_prefix_unary(","), "',' 不是前缀一元");
+
 // 表本身是 constexpr，理论上下面这些断言也可以写成 static_assert；
 // 用 TEST_CASE 是为了失败时能直接看到是哪个符号的优先级不对。
 TEST_CASE("operator table: 二元优先级从松到紧") {
@@ -174,6 +182,18 @@ TEST_CASE("operator table: 二级嵌套表的层号就是优先级") {
             REQUIRE(precedence(symbol) == kPrecNone);
             REQUIRE_FALSE(is_binary(symbol));
             REQUIRE(is_operator_symbol(symbol));
+            REQUIRE(is_prefix_unary(symbol));
+        }
+    }
+
+    SECTION("前缀一元 = 一元符号 + 借用作正负号的加减") {
+        // parser 的前缀判断和这张表必须是同一份事实，否则又会出现"表里有、parser 不认"。
+        for (const std::span<const std::string_view>& level : kPrecedenceTable) {
+            for (std::string_view symbol : level) {
+                INFO("symbol = " << std::string(symbol));
+                const bool is_sign = symbol == "+" || symbol == "-";
+                REQUIRE(is_prefix_unary(symbol) == is_sign);
+            }
         }
     }
 }

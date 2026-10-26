@@ -57,7 +57,7 @@ inline constexpr std::array<std::span<const std::string_view>, 11> kPrecedenceTa
     kRelationalOps,     // 7
     kShiftOps,          // 8
     kAdditiveOps,       // 9
-    kMultiplicativeOps, // 10（最紧）
+    kMultiplicativeOps, // 10
 }};
 
 // 最高层号就是最后一行，由表算出来，加层不用手改。
@@ -107,6 +107,20 @@ inline constexpr std::size_t kMaxOperatorLength = []{
 [[nodiscard]] constexpr bool is_operator_symbol(std::string_view symbol) noexcept{
     if (is_binary(symbol)) return true;
     for (std::string_view candidate : kUnaryOperators){
+        if (candidate == symbol) return true;
+    }
+    return false;
+}
+
+// 能不能作前缀一元运算符：
+//   1. 只作一元的符号（kUnaryOperators：! ~ ++ --），它们不在优先级表里；
+//   2. + / - 这种既作二元又借用作前缀正负号的符号。
+// 第 2 类不另写一份字面量表，直接取 kAdditiveOps，避免"表里改了这里忘改"。
+[[nodiscard]] constexpr bool is_prefix_unary(std::string_view symbol) noexcept{
+    for (std::string_view candidate : kUnaryOperators){
+        if (candidate == symbol) return true;
+    }
+    for (std::string_view candidate : kAdditiveOps){
         if (candidate == symbol) return true;
     }
     return false;
