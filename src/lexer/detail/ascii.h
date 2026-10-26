@@ -17,7 +17,7 @@ namespace fa::detail{
     return is_letter(c) || is_number(c) || c == '_';
 }
 
-// 注意：哪些字符能组成运算符由 kOperatorTable（fa/common/operator_table.h）决定，
+// 注意：哪些字符能组成运算符由 fa/common/operator_table.h 里的运算符表决定，
 // 这里没有 is_operator —— 单一事实来源，避免两张表不一致。
 [[nodiscard]] constexpr bool is_bracket(char c){
     return c == '(' || c == ')' || c == '{' || c == '}';
