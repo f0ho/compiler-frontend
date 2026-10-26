@@ -14,20 +14,22 @@ enum class TokenType{
     Integer
 };
 
+inline std::string_view to_string(TokenType token_type){
+    switch(token_type){
+        case TokenType::Keyword: return "keyword";
+        case TokenType::String: return "string";
+        case TokenType::Variable: return "variable";
+        case TokenType::Operator: return "operator";
+        case TokenType::Bracket: return "bracket";
+        case TokenType::Bool: return "bool";
+        case TokenType::Float: return "float";
+        case TokenType::Integer: return "integer";
+    }
+    return "unknown";
+}
+
 inline std::ostream& operator<<(std::ostream& os, const TokenType& token_type){
-    os << [&token_type]() {
-            switch(token_type){
-                case TokenType::Keyword: return "keyword";
-                case TokenType::String: return "string";
-                case TokenType::Variable: return "variable";
-                case TokenType::Operator: return "operator";
-                case TokenType::Bracket: return "bracket";
-                case TokenType::Bool: return "bool";
-                case TokenType::Float: return "float";
-                case TokenType::Integer: return "integer";
-            }
-            return "unknown";
-       }();
+    os << to_string(token_type);
     return os;
 }
 
