@@ -17,10 +17,11 @@ class LexerInput{
 public:
     explicit LexerInput(std::span<const char> source);
 
+    // 从当前位置起是否还剩至少 n+1 个字符；越界或 n 溢出时返回 false。
     [[nodiscard]] bool has(std::size_t n = 0) const;
-    // 调用前必须 has(n)；Debug 构建会断言。
+    // 返回当前位置之后的第 n 个字符。若 !has(n)，抛出 LexicalException。
     [[nodiscard]] char peek(std::size_t n = 0) const;
-    // 调用前必须 has()；Debug 构建会断言。
+    // 消费并返回当前字符。若已到输入末尾，抛出 LexicalException。
     char next();
 
     // 跳过空白与注释。未闭合的块注释会抛出 LexicalException。

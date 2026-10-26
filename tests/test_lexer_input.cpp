@@ -1,4 +1,5 @@
 #include<span>
+#include<limits>
 #include<string>
 
 #include<catch2/catch_test_macros.hpp>
@@ -67,6 +68,21 @@ TEST_CASE("lexer input: ptr / rest / position") {
     CHECK(it.position() == 1);
     CHECK(it.rest().size() == 2);
     CHECK(it.rest()[0] == 'b');
+}
+
+TEST_CASE("lexer input: throws instead of reading past end") {
+    const std::string text = "a";
+    LexerInput it(chars_of(text));
+
+    REQUIRE(it.has());
+    REQUIRE(it.next() == 'a');
+    REQUIRE_FALSE(it.has());
+    // 巨大的 n 不能让 has 内部的加法溢出成 true。
+    REQUIRE_FALSE(it.has(std::numeric_limits<std::size_t>::max()));
+
+    CHECK_THROWS_AS(it.peek(), LexicalException);
+    CHECK_THROWS_AS(it.peek(1), LexicalException);
+    CHECK_THROWS_AS(it.next(), LexicalException);
 }
 
 TEST_CASE("lexer input: skips whitespace, line comments and block comments") {

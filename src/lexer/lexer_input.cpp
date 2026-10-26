@@ -1,6 +1,9 @@
 #include "fa/lexer/lexer_input.h"
 
-#include<cassert>
+#include<cstddef>
+#include<string>
+
+#include<fmt/format.h>
 
 #include "fa/lexer/lexical_exception.h"
 
@@ -13,12 +16,16 @@ bool LexerInput::has(std::size_t n) const{
 }
 
 char LexerInput::peek(std::size_t n) const{
-    assert(has(n));
+    if (!has(n)){
+        throw LexicalException(
+            fmt::format("peek({}) is out of range: only {} character(s) remain", n, rest().size()), location());
+    }
     return _cursor.peek(n);
 }
 
 char LexerInput::next(){
-    assert(has());
+    if (!has()) throw LexicalException("cannot advance: already at end of input", location());
+
     const char c = _cursor.next();
     if (c == '\n'){
         ++_line;

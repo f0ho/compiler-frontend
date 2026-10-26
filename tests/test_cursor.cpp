@@ -1,3 +1,5 @@
+#include<limits>
+
 #include<catch2/catch_test_macros.hpp>
 
 #include<fa/common/cursor.h>
@@ -35,5 +37,20 @@ TEST_CASE("test cursor") {
         REQUIRE(it2.has());
         REQUIRE(it2.next() == '3');
         REQUIRE_FALSE(it2.has());
+    }
+
+    SECTION("out-of-range access throws") {
+        Cursor<char> empty(std::span<const char>{});
+        REQUIRE_FALSE(empty.has());
+        REQUIRE_FALSE(empty.has(std::numeric_limits<std::size_t>::max()));
+        CHECK_THROWS_AS(empty.peek(), std::out_of_range);
+        CHECK_THROWS_AS(empty.next(), std::out_of_range);
+
+        Source source3("1");
+        Cursor<char> it3(source3.view());
+        REQUIRE(it3.next() == '1');
+        REQUIRE_FALSE(it3.has());
+        CHECK_THROWS_AS(it3.peek(), std::out_of_range);
+        CHECK_THROWS_AS(it3.next(), std::out_of_range);
     }
 }
