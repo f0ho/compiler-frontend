@@ -3,8 +3,33 @@
 build/
 # 由 xmake 自动生成，且包含本机绝对路径（~/.xmake/packages/...）
 compile_commands.json
+compile_flags.txt
 
-# clangd 索引缓存
+# 编译中间产物 / 库文件
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.so.*
+*.dylib
+*.dll
+*.exe
+*.pdb
+*.ilk
+*.gch
+*.pch
+*.d
+*.gcda
+*.gcno
+*.gcov
+*.profraw
+
+# ctags / cscope / clangd 索引缓存
+tags
+TAGS
+cscope.out
+cscope.*
 .cache/
 
 # Vim 交换文件
@@ -12,7 +37,20 @@ compile_commands.json
 *.swo
 *~
 
+# 编辑器 / IDE
+.vscode/
+.idea/
+*.code-workspace
+
+# 崩溃转储 / 日志
+core
+core.*
+vgcore.*
+*.log
+
 # MacOS Cache
 .DS_Store
 
-
+# Windows
+Thumbs.db
+desktop.ini
