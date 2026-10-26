@@ -1,26 +1,23 @@
 #pragma once
 
+#include<memory>
+
 #include "fa/parser/ast_node.h"
 #include "fa/common/cursor.h"
 
 namespace fa{
 class Parser{
 public:
-    Parser(){
-
-    }
+    explicit Parser(Cursor<Token> tk);
 
 private:
 
     //Expr
     // E(k) = E(k + 1) E_(k)
     // E_(k) = op(k) E(k + 1) E_(k) | null
-    ASTNode E(int k);
+    std::unique_ptr<ASTNode> expr(int k);
 
-    ASTNode E_(int k);
 
-    ASTNode combie();
-
-    ASTNode race();
+    Cursor<Token> _it;
 };
 }

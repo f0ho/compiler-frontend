@@ -3,7 +3,7 @@
 #include<optional>
 #include<vector>
 
-#include "fa/common/cursor.h"
+#include "fa/common/peek_iterator.h"
 #include "fa/lexer/lexical_exception.h"
 #include "fa/lexer/source.h"
 #include "fa/lexer/source_location.h"
@@ -31,7 +31,7 @@ private:
     Token lex_identifier();
     Token lex_number();
     Token lex_string();
-    // 匹配 kOperatorTable 里最长的运算符；当前位置不是运算符时返回 nullopt。
+    // 匹配运算符表（kPrecedenceTable / kUnaryOperators）里最长的运算符；当前位置不是运算符时返回 nullopt。
     [[nodiscard]] std::optional<Token> lex_operator();
     // 单字符标点：括号、分号。
     Token lex_punctuation(TokenType type);
@@ -41,7 +41,7 @@ private:
 
     void skip_trivia();
     // 跳过空白与注释；传进来的可以是 _it，也可以是 at_end() 用的副本。
-    void advance_trivia(Cursor<char>& it) const;
+    void advance_trivia(PeekIterator<char>& it) const;
 
     [[nodiscard]] bool expects_operand() const;
 
@@ -53,7 +53,7 @@ private:
     // 用 unique_ptr 持有 Source：buffer 地址在移动 Lexer 后仍然有效，
     // _it 里的 span 不会悬空，因此保持 Rule of Zero（不写析构/拷贝/移动）。
     std::unique_ptr<Source> _source;
-    Cursor<char> _it;
+    PeekIterator<char> _it;
     // 文件开头视为"需要操作数"，这样 "-1" 的符号会并入数字字面量。
     bool _operand_expected = true;
 };

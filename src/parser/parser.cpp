@@ -1,21 +1,15 @@
 #include "fa/parser/parser.h"
 
+#include<utility>
+
 namespace fa {
 
-    ASTNode Parser::E(int k){
+    Parser::Parser(Cursor<Token> tk) : _it(std::move(tk)){
 
     }
 
-    ASTNode Parser::E_(int k){
-
-    }
-
-    ASTNode Parser::combie(){
-
-    }
-
-    ASTNode Parser::race(){
-
+    std::unique_ptr<ASTNode> Parser::expr(int){
+        return nullptr;
     }
 
 }

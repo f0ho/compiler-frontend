@@ -19,7 +19,7 @@ using detail::is_number;
 namespace{
 
 // 最长匹配：先按可用字符数从长到短试，命中即返回；只看，不移动游标。
-[[nodiscard]] std::string_view match_operator(const Cursor<char>& it){
+[[nodiscard]] std::string_view match_operator(const PeekIterator<char>& it){
     std::size_t available = 0;
     while (available < kMaxOperatorLength && it.has(available)) ++available;
 
@@ -63,9 +63,10 @@ std::optional<Token> Lexer::next(){
         }
     }
 
-    // 运算符集合由 kOperatorTable 决定；';' 是语句分隔符，不在表里，单独处理。
+    // 运算符集合由 kPrecedenceTable / kUnaryOperators 决定；
+    // ';' 是语句分隔符、',' 是列表分隔符，都不是表达式运算符，单独切。
     if (!token) token = lex_operator();
-    if (!token && c == ';') token = lex_punctuation(TokenType::Operator);
+    if (!token && (c == ';' || c == ',')) token = lex_punctuation(TokenType::Operator);
 
     if (!token) fail(fmt::format("unexpected character '{}'", c));
 
@@ -81,7 +82,7 @@ std::vector<Token> Lexer::tokenize(){
 
 bool Lexer::at_end() const{
     // "没有剩余 token"：剩下的只有空白/注释也算走到头（用游标副本向前看，不改 _it）。
-    Cursor<char> probe = _it;
+    PeekIterator<char> probe = _it;
     advance_trivia(probe);
     return !probe.has();
 }
@@ -90,7 +91,7 @@ void Lexer::skip_trivia(){
     advance_trivia(_it);
 }
 
-void Lexer::advance_trivia(Cursor<char>& it) const{
+void Lexer::advance_trivia(PeekIterator<char>& it) const{
     while (it.has()){
         const char c = it.peek();
         if (c == ' ' || c == '\t' || c == '\n' || c == '\r'){
@@ -222,19 +223,13 @@ Token Lexer::lex_number(){
     const char* begin = _it.ptr();
     int state = 0;
 
-    // 接受已经读入的字符（不含结束状态多读的那一个）。
+    // 接受已经读入的字符。peek 不消费结束符，所以不需要先 next 再 put_back。
     auto accept = [this, begin](TokenType type) {
         return Token(type, std::string_view(begin, static_cast<std::size_t>(_it.ptr() - begin)));
     };
 
-    // 结束符不是数字也不是 '.'：回退它并接受当前数字。
-    auto accept_back = [this, &accept](TokenType type) {
-        _it.put_back();
-        return accept(type);
-    };
-
     while (_it.has()){
-        const char c = _it.next();
+        const char c = _it.peek();
 
         switch (state){
             case 0:
@@ -242,62 +237,49 @@ Token Lexer::lex_number(){
                 else if (c == '+' || c == '-') state = 3;
                 else if (c == '.') state = 5;
                 else if (is_number(c)) state = 2;
-                else {
-                    _it.put_back();
-                    fail(fmt::format("unexpected character '{}' in number", c));
-                }
+                else fail(fmt::format("unexpected character '{}' in number", c));
                 break;
 
             case 1:  // "0"
                 if (c == '0') state = 1;
                 else if (is_number(c)) state = 2;
                 else if (c == '.') state = 4;
-                else return accept_back(TokenType::Integer);
+                else return accept(TokenType::Integer);
                 break;
 
             case 2:  // "1".."9"
                 if (is_number(c)) state = 2;
                 else if (c == '.') state = 4;
-                else return accept_back(TokenType::Integer);
+                else return accept(TokenType::Integer);
                 break;
 
             case 3:  // "<sign>"
                 if (is_number(c)) state = 2;
                 else if (c == '.') state = 5;
-                else {
-                    _it.put_back();
-                    // 防御性分支：next() 只在符号后面确实有数字时才进到这里。
-                    fail(fmt::format("expected digit or '.' after sign, got '{}'", c));
-                }
+                // 防御性分支：next() 只在符号后面确实有数字时才进到这里。
+                else fail(fmt::format("expected digit or '.' after sign, got '{}'", c));
                 break;
 
             case 4:  // "<digits>."
                 if (is_number(c)) state = 20;
-                else if (c == '.') {
-                    _it.put_back();
-                    fail("unexpected second '.' in number");
-                }
-                else return accept_back(TokenType::Float);
+                else if (c == '.') fail("unexpected second '.' in number");
+                else return accept(TokenType::Float);
                 break;
 
             case 5:  // "<sign>."
                 if (is_number(c)) state = 20;
-                else {
-                    _it.put_back();
-                    // 防御性分支：同上。
-                    fail(fmt::format("expected digit after '.', got '{}'", c));
-                }
+                // 防御性分支：同上。
+                else fail(fmt::format("expected digit after '.', got '{}'", c));
                 break;
 
             case 20:  // "<digits>.<digits>"
                 if (is_number(c)) state = 20;
-                else if (c == '.') {
-                    _it.put_back();
-                    fail("unexpected second '.' in number");
-                }
-                else return accept_back(TokenType::Float);
+                else if (c == '.') fail("unexpected second '.' in number");
+                else return accept(TokenType::Float);
                 break;
         }
+
+        _it.next();
     }
 
     // 输入结束：落在接受态就接受，否则报错。
