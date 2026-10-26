@@ -19,7 +19,7 @@ using detail::is_number;
 namespace{
 
 // 最长匹配：先按可用字符数从长到短试，命中即返回；只看，不移动游标。
-[[nodiscard]] std::string_view match_operator(const PeekIterator<char>& it){
+[[nodiscard]] std::string_view match_operator(const PeekIterator& it){
     std::size_t available = 0;
     while (available < kMaxOperatorLength && it.has(available)) ++available;
 
@@ -38,7 +38,7 @@ Lexer::Lexer(Source source)
 }
 
 std::optional<Token> Lexer::next(){
-    skip_trivia();
+    _it.skip_trivia();
     if (!_it.has()) return std::nullopt;
 
     const char c = _it.peek();
@@ -82,53 +82,9 @@ std::vector<Token> Lexer::tokenize(){
 
 bool Lexer::at_end() const{
     // "没有剩余 token"：剩下的只有空白/注释也算走到头（用游标副本向前看，不改 _it）。
-    PeekIterator<char> probe = _it;
-    advance_trivia(probe);
+    PeekIterator probe = _it;
+    probe.skip_trivia();
     return !probe.has();
-}
-
-void Lexer::skip_trivia(){
-    advance_trivia(_it);
-}
-
-void Lexer::advance_trivia(PeekIterator<char>& it) const{
-    while (it.has()){
-        const char c = it.peek();
-        if (c == ' ' || c == '\t' || c == '\n' || c == '\r'){
-            it.next();
-            continue;
-        }
-        if (c != '/' || !it.has(1)) break;
-
-        if (it.peek(1) == '/'){
-            // 行注释：吃到换行为止（换行留给下一轮跳过）
-            it.next();
-            it.next();
-            while (it.has() && it.peek() != '\n') it.next();
-            continue;
-        }
-
-        if (it.peek(1) == '*'){
-            // 块注释：吃到 "*/" 为止，允许跳行
-            const char* begin = it.ptr();
-            it.next();
-            it.next();
-            bool closed = false;
-            while (it.has()){
-                if (it.peek() == '*' && it.has(1) && it.peek(1) == '/'){
-                    it.next();
-                    it.next();
-                    closed = true;
-                    break;
-                }
-                it.next();
-            }
-            if (!closed) fail("unterminated block comment", begin);
-            continue;
-        }
-
-        break;
-    }
 }
 
 bool Lexer::expects_operand() const{
@@ -157,27 +113,12 @@ void Lexer::note_token(const Token& token){
     }
 }
 
-SourceLocation Lexer::location_of(const char* at) const{
-    const std::string_view text = _source->view();
-    const char* p = at != nullptr ? at : _it.ptr();
-    const std::size_t offset = static_cast<std::size_t>(p - text.data());
-
-    // 只在报错路径上调用，直接从头数行/列即可，不需要缓存。
-    std::size_t line = 1;
-    std::size_t column = 1;
-    for (std::size_t i = 0; i < offset && i < text.size(); ++i){
-        if (text[i] == '\n'){
-            ++line;
-            column = 1;
-        } else {
-            ++column;
-        }
-    }
-    return SourceLocation{.offset = offset, .line = line, .column = column};
+void Lexer::fail(std::string message) const{
+    throw LexicalException(std::move(message), _it.location());
 }
 
-void Lexer::fail(std::string message, const char* at) const{
-    throw LexicalException(std::move(message), location_of(at));
+void Lexer::fail(std::string message, SourceLocation where) const{
+    throw LexicalException(std::move(message), where);
 }
 
 Token Lexer::lex_identifier(){
@@ -193,6 +134,7 @@ Token Lexer::lex_identifier(){
 
 Token Lexer::lex_string(){
     const char* begin = _it.ptr();
+    const SourceLocation begin_location = _it.location();
     const char quote = _it.next();  // 引号由 next() 分派时确认
 
     while (_it.has()){
@@ -201,7 +143,7 @@ Token Lexer::lex_string(){
             return Token(TokenType::String, std::string_view(begin + 1, length));
         }
     }
-    fail("unterminated string literal", begin);
+    fail("unterminated string literal", begin_location);
 }
 
 Token Lexer::lex_punctuation(TokenType type){

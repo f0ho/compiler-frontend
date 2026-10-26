@@ -3,7 +3,7 @@
 #include<optional>
 #include<vector>
 
-#include "fa/common/peek_iterator.h"
+#include "fa/lexer/peek_iterator.h"
 #include "fa/lexer/lexical_exception.h"
 #include "fa/lexer/source.h"
 #include "fa/lexer/source_location.h"
@@ -39,21 +39,16 @@ private:
     // 记录这个 token 之后"是否期待操作数"，供 '+' / '-' 的归属判断使用。
     void note_token(const Token& token);
 
-    void skip_trivia();
-    // 跳过空白与注释；传进来的可以是 _it，也可以是 at_end() 用的副本。
-    void advance_trivia(PeekIterator<char>& it) const;
-
     [[nodiscard]] bool expects_operand() const;
 
-    [[nodiscard]] SourceLocation location_of(const char* at = nullptr) const;
-
     // 构造带位置的 LexicalException 并抛出。
-    [[noreturn]] void fail(std::string message, const char* at = nullptr) const;
+    [[noreturn]] void fail(std::string message) const;
+    [[noreturn]] void fail(std::string message, SourceLocation where) const;
 
     // 用 unique_ptr 持有 Source：buffer 地址在移动 Lexer 后仍然有效，
     // _it 里的 span 不会悬空，因此保持 Rule of Zero（不写析构/拷贝/移动）。
     std::unique_ptr<Source> _source;
-    PeekIterator<char> _it;
+    PeekIterator _it;
     // 文件开头视为"需要操作数"，这样 "-1" 的符号会并入数字字面量。
     bool _operand_expected = true;
 };
