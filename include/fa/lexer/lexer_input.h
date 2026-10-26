@@ -18,7 +18,9 @@ public:
     explicit LexerInput(std::span<const char> source);
 
     [[nodiscard]] bool has(std::size_t n = 0) const;
+    // 调用前必须 has(n)；Debug 构建会断言。
     [[nodiscard]] char peek(std::size_t n = 0) const;
+    // 调用前必须 has()；Debug 构建会断言。
     char next();
 
     // 跳过空白与注释。未闭合的块注释会抛出 LexicalException。

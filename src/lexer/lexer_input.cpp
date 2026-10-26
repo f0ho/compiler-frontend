@@ -1,5 +1,7 @@
 #include "fa/lexer/lexer_input.h"
 
+#include<cassert>
+
 #include "fa/lexer/lexical_exception.h"
 
 namespace fa{
@@ -11,10 +13,12 @@ bool LexerInput::has(std::size_t n) const{
 }
 
 char LexerInput::peek(std::size_t n) const{
+    assert(has(n));
     return _cursor.peek(n);
 }
 
 char LexerInput::next(){
+    assert(has());
     const char c = _cursor.next();
     if (c == '\n'){
         ++_line;
