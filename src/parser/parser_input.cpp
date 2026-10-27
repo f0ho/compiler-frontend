@@ -28,25 +28,20 @@ Token ParserInput::next(){
     return _cursor.next();
 }
 
-Token ParserInput::next_match(std::string_view s){
+Token ParserInput::next_match(TokenType type, std::string_view s){
     const std::size_t where = position();
     Token tk = next();
-    if (tk.value != s){
+    if (tk.type != type || tk.value != s){
         throw ParserException(fmt::format(
             "expected \"{}\" but got \"{}\" at token {}", s, tk.value, where));
     }
     return tk;
 }
 
-Token ParserInput::next_match(TokenType type){
-    const std::size_t where = position();
-    Token tk = next();
-    if (tk.type != type){
-        throw ParserException(fmt::format(
-            "expected {} but got {} (\"{}\") at token {}", to_string(type), to_string(tk.type), tk.value, where));
-    }
-    return tk;
+void ParserInput::put_back(std::size_t n){
+    _cursor.put_back(n);
 }
+
 
 std::size_t ParserInput::position() const{
     return _cursor.position();

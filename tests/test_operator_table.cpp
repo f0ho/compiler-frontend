@@ -12,6 +12,17 @@
 
 using namespace fa;
 
+namespace{
+
+// tokenize() 末尾总会追加 End 哨兵；用例只看真正的 token，所以先去掉它。
+std::vector<Token> lex_all(Lexer& lexer) {
+    std::vector<Token> tokens = lexer.tokenize();
+    if (!tokens.empty() && tokens.back().type == TokenType::End) tokens.pop_back();
+    return tokens;
+}
+
+}  // namespace
+
 // 证明这套表确实是编译期常量：parser 里可以直接拿优先级做 constexpr 判断。
 static_assert(precedence("*") > precedence("+"), "乘法必须比加法紧");
 static_assert(precedence("+") > precedence("<<"), "加减必须比移位紧");
@@ -97,7 +108,7 @@ TEST_CASE("operator table: 一元符号不参与优先级") {
 TEST_CASE("operator table: 表里的每个符号都能被 lexer 切成同一个 token") {
     auto check = [](std::string_view symbol) {
         Lexer lexer{Source{std::string(symbol)}};
-        const std::vector<Token> tokens = lexer.tokenize();
+        const std::vector<Token> tokens = lex_all(lexer);
 
         INFO("symbol = " << std::string(symbol));
         REQUIRE(tokens.size() == 1);
@@ -115,7 +126,7 @@ TEST_CASE("operator table: 表里的每个符号都能被 lexer 切成同一个 
 TEST_CASE("operator table: lexer 最长匹配") {
     SECTION("相邻运算符按最长优先切分") {
         Lexer lexer{Source{std::string("a<<=b++")}};
-        const std::vector<Token> tokens = lexer.tokenize();
+        const std::vector<Token> tokens = lex_all(lexer);
         REQUIRE(tokens.size() == 4);
         REQUIRE(tokens[1].value == "<<=");
         REQUIRE(tokens[3].value == "++");
@@ -124,7 +135,7 @@ TEST_CASE("operator table: lexer 最长匹配") {
     SECTION("贪心失败时回退到更短的符号") {
         // "<<<" 里 "<<=" 不匹配，应切成 "<<" + "<"
         Lexer lexer{Source{std::string("a<<<b")}};
-        const std::vector<Token> tokens = lexer.tokenize();
+        const std::vector<Token> tokens = lex_all(lexer);
         REQUIRE(tokens.size() == 4);
         REQUIRE(tokens[1].value == "<<");
         REQUIRE(tokens[2].value == "<");
@@ -134,7 +145,7 @@ TEST_CASE("operator table: lexer 最长匹配") {
         for (std::string_view separator : {";", ","}) {
             INFO("separator = " << std::string(separator));
             Lexer lexer{Source{std::string("a") + std::string(separator) + "b"}};
-            const std::vector<Token> tokens = lexer.tokenize();
+            const std::vector<Token> tokens = lex_all(lexer);
             REQUIRE(tokens.size() == 3);
             REQUIRE(tokens[1].type == TokenType::Operator);
             REQUIRE(tokens[1].value == separator);

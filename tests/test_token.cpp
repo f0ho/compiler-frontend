@@ -32,6 +32,7 @@ TEST_CASE("token type prints as lower case name") {
     CHECK(dump_type(TokenType::Bool) == "bool");
     CHECK(dump_type(TokenType::Float) == "float");
     CHECK(dump_type(TokenType::Integer) == "integer");
+    CHECK(dump_type(TokenType::End) == "end");
 }
 
 TEST_CASE("token operator<< override") {

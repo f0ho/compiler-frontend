@@ -15,11 +15,15 @@ using namespace fa;
 namespace{
 
 // 把 token 列表压成 "type:value type:value ..." 便于整体比较。
+// 末尾的 End 哨兵不参与比较，让用例只关心真正的 token。
 std::string dump_tokens(const std::vector<Token>& tokens) {
     std::ostringstream os;
-    for (std::size_t i = 0; i < tokens.size(); ++i) {
-        if (i != 0) os << ' ';
-        os << tokens[i].type << ':' << tokens[i].value;
+    bool first = true;
+    for (const Token& tk : tokens) {
+        if (tk.type == TokenType::End) break;
+        if (!first) os << ' ';
+        first = false;
+        os << tk.type << ':' << tk.value;
     }
     return os.str();
 }
@@ -251,6 +255,21 @@ TEST_CASE("lexer: movable") {
     Lexer lexer = build("var x = 1;");
     CHECK(dump_tokens(lexer.tokenize()) ==
           "keyword:var variable:x operator:= integer:1 operator:;");
+}
+
+TEST_CASE("lexer: tokenize appends an end token") {
+    Lexer lexer{Source{std::string("var x = 1")}};
+    const std::vector<Token> tokens = lexer.tokenize();
+    REQUIRE_FALSE(tokens.empty());
+    CHECK(tokens.back().type == TokenType::End);
+    CHECK(tokens.back().value.empty());
+
+    SECTION("empty input yields only the end token") {
+        Lexer empty{Source{std::string("  // nothing\n")}};
+        const std::vector<Token> only_end = empty.tokenize();
+        REQUIRE(only_end.size() == 1);
+        CHECK(only_end.front().type == TokenType::End);
+    }
 }
 
 TEST_CASE("lexer: error carries the source location") {

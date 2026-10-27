@@ -25,10 +25,9 @@ public:
     // 消费并返回当前 token。若已到输入末尾，抛出 ParserException。
     Token next();
 
-    // 消费当前 token，并要求它的文本等于 s；否则抛出 ParserException。
-    Token next_match(std::string_view s);
-    // 消费当前 token，并要求它的类型等于 type；否则抛出 ParserException。
-    Token next_match(TokenType type);
+    Token next_match(TokenType type, std::string_view s);
+
+    void put_back(std::size_t n = 1);
 
     [[nodiscard]] std::size_t position() const;
     [[nodiscard]] const Token* ptr() const;

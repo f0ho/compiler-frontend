@@ -21,7 +21,7 @@ public:
     // 跳过空白与注释后返回下一个 token；输入耗尽时返回 std::nullopt。
     [[nodiscard]] std::optional<Token> next();
 
-    // 一次性取出全部 token。
+    // 一次性取出全部 token；末尾总会追加一个 TokenType::End 哨兵。
     [[nodiscard]] std::vector<Token> tokenize();
 
     // 是否已经没有剩余 token（剩下的只有空白/注释也算走到头）。

@@ -20,7 +20,8 @@ enum class ASTNodeType {
     KFor_Stmt,
     KAssign_Stmt,
     KFunction_Declare_Stmt,
-    KDeclare_Stmt
+    KDeclare_Stmt,
+    KProgram
 };
 
 class ASTNode {
@@ -80,6 +81,10 @@ public:
 class Block : public Stmt {
 public:
     explicit Block(Token tk) : Stmt(tk, "block", ASTNodeType::KBlock) {}
+
+protected:
+    Block(Token tk, std::string_view lable, ASTNodeType type)
+        : Stmt(tk, lable, type) {}
 };
 
 class IfStmt : public Stmt {
@@ -109,9 +114,9 @@ public:
         : Stmt(tk, "fn", ASTNodeType::KFunction_Declare_Stmt) {}
 };
 
-class Progrem : public Block {
+class Program : public Block {
 public:
-    explicit Progrem(Token tk) : Block(tk) {}
+    explicit Program(Token tk) : Block(tk, "program", ASTNodeType::KProgram) {}
 };
 
 } // namespace fa

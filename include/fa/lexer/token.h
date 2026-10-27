@@ -11,7 +11,8 @@ enum class TokenType{
     Bracket,
     Bool,
     Float,
-    Integer
+    Integer,
+    End  // 哨兵：tokenize() 在末尾追加，value 为空
 };
 
 inline std::string_view to_string(TokenType token_type){
@@ -24,6 +25,7 @@ inline std::string_view to_string(TokenType token_type){
         case TokenType::Bool: return "bool";
         case TokenType::Float: return "float";
         case TokenType::Integer: return "integer";
+        case TokenType::End: return "end";
     }
     return "unknown";
 }
