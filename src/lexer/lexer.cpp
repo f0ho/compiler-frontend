@@ -70,7 +70,7 @@ std::vector<Token> Lexer::tokenize(){
     std::vector<Token> tokens;
     while (auto token = next()) tokens.push_back(*token);
     // 末尾追加结束哨兵：Parser 可以靠它判断“正常结束”而不是靠越界。
-    tokens.emplace_back(TokenType::End, std::string_view{});
+    tokens.push_back(Token::eof());
     return tokens;
 }
 

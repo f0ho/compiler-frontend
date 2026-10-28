@@ -42,6 +42,11 @@ struct Token{
 
     Token(TokenType _type, std::string_view _value) : type(_type), value(_value){}
 
+    // 结束哨兵：词法分析在 tokenize() 末尾追加，parser 也用它给"没有真实 token"
+    // 的合成节点（如空程序的 Program）当锚点。故意不提供默认构造 —— 每个 Token
+    // 都必须明确说明"我是谁、我来自哪里"。
+    [[nodiscard]] static Token eof(){ return Token(TokenType::End, std::string_view{}); }
+
     friend std::ostream& operator<<(std::ostream& os, const Token& token){
         os << "Token " << token.type << " Value " << token.value;
         return os;
@@ -53,6 +58,10 @@ struct Token{
 
     [[nodiscard]] bool is_scalar() const {
         return type == TokenType::Integer || type == TokenType::Float || type == TokenType::String || type == TokenType::Bool;
+    }
+
+    [[nodiscard]] bool is_type() const {
+        return type == TokenType::Keyword && (value == "int" || value == "bool" || value == "float" || value == "string");
     }
 };
 }

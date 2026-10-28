@@ -42,6 +42,9 @@ cscope.*
 .idea/
 *.code-workspace
 
+# pi agent 本地工具链（含 node_modules）
+.pi/
+
 # 崩溃转储 / 日志
 core
 core.*
