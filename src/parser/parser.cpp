@@ -177,8 +177,21 @@ namespace {
             if(tk.value == "for"){
                 return for_stmt();
             }
+            if(tk.value == "while"){
+                return while_stmt();
+            }
             if(tk.value == "return"){
                 auto node = return_stmt();
+                expect_semi();
+                return node;
+            }
+            if(tk.value == "break"){
+                auto node = break_stmt();
+                expect_semi();
+                return node;
+            }
+            if(tk.value == "continue"){
+                auto node = continue_stmt();
                 expect_semi();
                 return node;
             }
@@ -402,4 +415,28 @@ namespace {
         node->add_child(call_args());
         return node;
     }
+
+    std::unique_ptr<ASTNode> Parser::while_stmt(){
+        Token tk = _in.next_match(TokenType::Keyword, "while");
+        auto node = std::make_unique<WhileStmt>(tk);
+        _in.next_match(TokenType::Bracket, "(");
+        node->add_child(expr());
+        _in.next_match(TokenType::Bracket, ")");
+
+        node->add_child(block());
+        return node;
+    }
+
+    std::unique_ptr<ASTNode> Parser::break_stmt(){
+        Token tk = _in.next_match(TokenType::Keyword, "break");
+        auto node = std::make_unique<BreakStmt>(tk);
+        return node;
+    }
+
+    std::unique_ptr<ASTNode> Parser::continue_stmt(){
+        Token tk = _in.next_match(TokenType::Keyword, "continue");
+        auto node = std::make_unique<ContinueStmt>(tk);
+        return node;
+    }
+
 }

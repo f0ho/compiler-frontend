@@ -58,6 +58,12 @@ private:
     std::unique_ptr<ASTNode> return_stmt();
 
     std::unique_ptr<ASTNode> call_stmt();
+
+    std::unique_ptr<ASTNode> while_stmt();
+
+    std::unique_ptr<ASTNode> break_stmt();
+
+    std::unique_ptr<ASTNode> continue_stmt();
     ParserInput _in;
 };
 }

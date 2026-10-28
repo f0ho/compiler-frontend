@@ -4,7 +4,7 @@
 #include<iostream>
 
 int main(){
-    fa::Lexer l(fa::Source("fn       \n  add(int    \n  a, float b) float { for(var i = 1; i < 6; i++){ print(\"123\"); } return a + b; }"));
+    fa::Lexer l(fa::Source("fn       \n  add(int    \n  a, float b) float { while(i < 6){ print(\"123\"); break; continue; } return a + b; }"));
 
     std::vector<fa::Token> tokens = l.tokenize();
 

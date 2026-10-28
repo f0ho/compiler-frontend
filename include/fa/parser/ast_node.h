@@ -33,7 +33,9 @@ enum class ASTNodeType {
     KFunctionArgs,
     KReturnStmt,
     KCallStmt,
-    KType
+    KType,
+    KBreakStmt,
+    KContinueStmt
 };
 
 // 节点种类的唯一文本来源：调试输出与测试断言都走这里，
@@ -55,6 +57,8 @@ enum class ASTNodeType {
         case ASTNodeType::KCallStmt: return "call";
         case ASTNodeType::KType: return "type";
         case ASTNodeType::KFunctionArgs: return "args";
+        case ASTNodeType::KBreakStmt: return "break";
+        case ASTNodeType::KContinueStmt: return "continue";
     }
     return "unknown";
 }
@@ -189,6 +193,23 @@ class CallStmt : public Stmt {
     public:
         explicit CallStmt(Token tk) : Stmt(tk, ASTNodeType::KCallStmt){}
 };
+
+class WhileStmt : public Stmt {
+    public:
+        explicit WhileStmt(Token tk) : Stmt(tk, ASTNodeType::KWhileStmt){}
+};
+
+class BreakStmt : public Stmt {
+    public:
+        explicit BreakStmt(Token tk) : Stmt(tk, ASTNodeType::KBreakStmt){}
+};
+
+
+class ContinueStmt : public Stmt {
+    public:
+        explicit ContinueStmt(Token tk) : Stmt(tk, ASTNodeType::KContinueStmt){}
+};
+
 
 namespace ast_detail{
 

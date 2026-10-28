@@ -89,6 +89,78 @@ TEST_CASE("parser: if / else / else if") {
     CHECK(node->child(2)->type() == ASTNodeType::KIfStmt);
 }
 
+TEST_CASE("parser: while 循环的 cond 与 body") {
+    Parsed p{"while (i < 3) { i = i + 1; }"};
+    Parser parser{p.tokens};
+    auto root = parser.program();
+
+    REQUIRE(root->child_count() == 1);
+    const ASTNode* node = root->child(0);
+    CHECK(node->type() == ASTNodeType::KWhileStmt);
+    REQUIRE(node->child_count() == 2);  // cond + body
+    CHECK(node->child(0)->type() == ASTNodeType::KBinaryExpr);
+    CHECK(node->child(0)->token().value == "<");
+    CHECK(node->child(1)->type() == ASTNodeType::KBlock);
+    REQUIRE(node->child(1)->child_count() == 1);
+    CHECK(node->child(1)->child(0)->type() == ASTNodeType::KAssignStmt);
+}
+
+TEST_CASE("parser: while 允许空块、一元条件与嵌套") {
+    Parsed p{"while (!ready) { } while (a) { while (b) { } }"};
+    Parser parser{p.tokens};
+    auto root = parser.program();
+
+    REQUIRE(root->child_count() == 2);
+
+    const ASTNode* first = root->child(0);
+    CHECK(first->type() == ASTNodeType::KWhileStmt);
+    REQUIRE(first->child_count() == 2);
+    CHECK(first->child(0)->type() == ASTNodeType::KUnaryExpr);
+    CHECK(first->child(0)->token().value == "!");
+    CHECK(first->child(0)->child(0)->type() == ASTNodeType::KVariable);
+    CHECK(first->child(1)->type() == ASTNodeType::KBlock);
+    CHECK(first->child(1)->child_count() == 0);
+
+    const ASTNode* outer = root->child(1);
+    CHECK(outer->type() == ASTNodeType::KWhileStmt);
+    const ASTNode* inner = outer->child(1)->child(0);
+    CHECK(inner->type() == ASTNodeType::KWhileStmt);
+    CHECK(inner->child(1)->type() == ASTNodeType::KBlock);
+}
+
+TEST_CASE("parser: 函数体内的 while") {
+    Parsed p{"fn countdown(int n) int { while (n > 0) { n = n - 1; } return n; }"};
+    Parser parser{p.tokens};
+    auto root = parser.program();
+
+    const ASTNode* fn = root->child(0);
+    REQUIRE(fn->type() == ASTNodeType::KFunctionDeclareStmt);
+    REQUIRE(fn->child_count() == 4);  // name, params, return type, block
+    const ASTNode* body = fn->child(3);
+    REQUIRE(body->type() == ASTNodeType::KBlock);
+    REQUIRE(body->child_count() == 2);
+    CHECK(body->child(0)->type() == ASTNodeType::KWhileStmt);
+    CHECK(body->child(1)->type() == ASTNodeType::KReturnStmt);
+}
+
+TEST_CASE("parser: AST to_string 输出 while 节点") {
+    Parsed p{"while (a) { }"};
+    Parser parser{p.tokens};
+    auto root = parser.program();
+
+    CHECK(to_string(*root) ==
+          "program\n"
+          "  while\n"
+          "    variable a\n"
+          "    block\n");
+}
+
+TEST_CASE("parser: while 语法错误有明确信息") {
+    CHECK(parse_error("while (a { }").find("expected \")\"") != std::string::npos);
+    CHECK(parse_error("while (a) b = 1;").find("expected \"{\"") != std::string::npos);
+    CHECK(parse_error("while () { }").find("unexpected token") != std::string::npos);
+}
+
 TEST_CASE("parser: for 循环包含右括号与 init/cond/incr") {
     Parsed p{"for (var i = 0; i < 3; i = i + 1) { }"};
     Parser parser{p.tokens};
@@ -114,6 +186,50 @@ TEST_CASE("parser: for 的 init 允许赋值、incr 允许 ++") {
     REQUIRE(node->child_count() == 4);
     CHECK(node->child(0)->type() == ASTNodeType::KAssignStmt);
     CHECK(node->child(2)->type() == ASTNodeType::KUnaryExpr);
+}
+
+TEST_CASE("parser: while 循环体中的 break 与 continue") {
+    Parsed p{"while (a) { break; continue; }"};
+    Parser parser{p.tokens};
+    auto root = parser.program();
+
+    REQUIRE(root->child_count() == 1);
+    const ASTNode* loop = root->child(0);
+    REQUIRE(loop->type() == ASTNodeType::KWhileStmt);
+
+    const ASTNode* body = loop->child(1);
+    REQUIRE(body->type() == ASTNodeType::KBlock);
+    REQUIRE(body->child_count() == 2);
+
+    const ASTNode* brk = body->child(0);
+    CHECK(brk->type() == ASTNodeType::KBreakStmt);
+    CHECK(brk->token().value == "break");
+    CHECK(brk->is_leaf());
+
+    const ASTNode* cont = body->child(1);
+    CHECK(cont->type() == ASTNodeType::KContinueStmt);
+    CHECK(cont->token().value == "continue");
+    CHECK(cont->is_leaf());
+}
+
+TEST_CASE("parser: for 循环体内嵌套 if 的 break / continue") {
+    Parsed p{"for (i = 0; i < 3; i++) { if (a) { break; } else { continue; } }"};
+    Parser parser{p.tokens};
+    auto root = parser.program();
+
+    REQUIRE(root->child_count() == 1);
+    const ASTNode* loop = root->child(0);
+    REQUIRE(loop->type() == ASTNodeType::KForStmt);
+
+    const ASTNode* body = loop->child(3);
+    REQUIRE(body->type() == ASTNodeType::KBlock);
+    REQUIRE(body->child_count() == 1);
+
+    const ASTNode* node = body->child(0);
+    REQUIRE(node->type() == ASTNodeType::KIfStmt);
+    REQUIRE(node->child_count() == 3);
+    CHECK(node->child(1)->child(0)->type() == ASTNodeType::KBreakStmt);
+    CHECK(node->child(2)->child(0)->type() == ASTNodeType::KContinueStmt);
 }
 
 TEST_CASE("parser: 函数声明带形参与返回类型") {
@@ -181,6 +297,20 @@ TEST_CASE("parser: AST to_string 输出缩略树") {
           "      scalar 2\n");
 }
 
+TEST_CASE("parser: AST to_string 输出 break / continue") {
+    Parsed p{"while (a) { break; continue; }"};
+    Parser parser{p.tokens};
+    auto root = parser.program();
+
+    CHECK(to_string(*root) ==
+          "program\n"
+          "  while\n"
+          "    variable a\n"
+          "    block\n"
+          "      break\n"
+          "      continue\n");
+}
+
 TEST_CASE("parser: AST operator<< 与 to_string 一致") {
     Parsed p{"fn f(int a) { return a; }"};
     Parser parser{p.tokens};
@@ -199,4 +329,9 @@ TEST_CASE("parser: 非法左值与未闭合 block 有明确错误") {
     CHECK(parse_error("a + b = 1;").find("unexpected token") != std::string::npos);
     CHECK(parse_error("fn f() {").find("unterminated block") != std::string::npos);
     CHECK(parse_error("if (a) { } else b = 1;").find("after \"else\"") != std::string::npos);
+}
+
+TEST_CASE("parser: break / continue 缺少分号或带操作数时报错") {
+    CHECK(parse_error("while (a) { break }").find("expected \";\"") != std::string::npos);
+    CHECK(parse_error("continue 1;").find("expected \";\"") != std::string::npos);
 }
