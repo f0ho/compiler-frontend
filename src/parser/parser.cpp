@@ -27,7 +27,7 @@ namespace {
     std::unique_ptr<ASTNode> Parser::primary(){
         Token tk = _in.peek();
         std::string_view value = tk.value;
-        if(tk.type == TokenType::Bracket && value == "("){
+        if(tk == Token(TokenType::Bracket, "(")){
             _in.next();
             auto inner = expr();
             _in.next_match(TokenType::Bracket ,")");
@@ -47,7 +47,7 @@ namespace {
         if(tk.is_valuable()){
             _in.next();
             Token look_ahead = _in.peek();
-            if(look_ahead.type == TokenType::Operator && (look_ahead.value == "++" || look_ahead.value == "--")){
+            if(look_ahead == Token(TokenType::Operator, "++") || look_ahead == Token(TokenType::Operator, "--")){
                 auto unary_expr = std::make_unique<ASTNode>(look_ahead, ASTNodeType::KUnaryExpr);
                 auto node = std::make_unique<Variable>(tk);
                 unary_expr->add_child(std::move(node));
@@ -157,44 +157,42 @@ namespace {
         Token tk = _in.peek();
 
         // 空语句：单独一个 ';'。
-        if(tk.type == TokenType::Operator && tk.value == ";"){
+        if(tk == Token(TokenType::Operator, ";")){
             _in.next();
             return nullptr;
         }
 
-        if(tk.type == TokenType::Keyword){
-            if(tk.value == "var"){
-                auto node = declare_stmt();
-                expect_semi();
-                return node;
-            }
-            if(tk.value == "fn"){
-                return function_declare_stmt();
-            }
-            if(tk.value == "if"){
-                return if_stmt();
-            }
-            if(tk.value == "for"){
-                return for_stmt();
-            }
-            if(tk.value == "while"){
-                return while_stmt();
-            }
-            if(tk.value == "return"){
-                auto node = return_stmt();
-                expect_semi();
-                return node;
-            }
-            if(tk.value == "break"){
-                auto node = break_stmt();
-                expect_semi();
-                return node;
-            }
-            if(tk.value == "continue"){
-                auto node = continue_stmt();
-                expect_semi();
-                return node;
-            }
+        if(tk == Token(TokenType::Keyword, "var")){
+            auto node = declare_stmt();
+            expect_semi();
+            return node;
+        }
+        if(tk == Token(TokenType::Keyword, "fn")){
+            return function_declare_stmt();
+        }
+        if(tk == Token(TokenType::Keyword, "if")){
+            return if_stmt();
+        }
+        if(tk == Token(TokenType::Keyword, "for")){
+            return for_stmt();
+        }
+        if(tk == Token(TokenType::Keyword, "while")){
+            return while_stmt();
+        }
+        if(tk == Token(TokenType::Keyword, "return")){
+            auto node = return_stmt();
+            expect_semi();
+            return node;
+        }
+        if(tk == Token(TokenType::Keyword, "break")){
+            auto node = break_stmt();
+            expect_semi();
+            return node;
+        }
+        if(tk == Token(TokenType::Keyword, "continue")){
+            auto node = continue_stmt();
+            expect_semi();
+            return node;
         }
 
         if(tk.is_valuable() && _in.has(1)){
@@ -204,7 +202,7 @@ namespace {
                 expect_semi();
                 return node;
             }
-            if(look_ahead.type == TokenType::Bracket && look_ahead.value == "("){
+            if(look_ahead == Token(TokenType::Bracket, "(")){
                 auto node = call_stmt();
                 expect_semi();
                 return node;
@@ -220,7 +218,7 @@ namespace {
         auto node = std::make_unique<Block>(tk);
         while(true){
             Token tmp = _in.peek();
-            if(tmp.type == TokenType::Bracket && tmp.value == "}"){
+            if(tmp == Token(TokenType::Bracket, "}")){
                 _in.next();
                 break;
             }
@@ -236,7 +234,7 @@ namespace {
 
     std::unique_ptr<ASTNode> Parser::program(){
         // 顶层不加 {}：用第一个 token（空程序就是 End）作为 Program 节点的锚点，不消耗。
-        Token tk = _in.has() ? _in.peek() : Token::eof();
+        Token tk = _in.has() ? _in.peek() : Token();
         auto node = std::make_unique<Program>(tk);
 
         while(_in.has() && _in.peek().type != TokenType::End){
@@ -249,15 +247,15 @@ namespace {
 
     std::unique_ptr<ASTNode> Parser::tail(){
         Token tmp = _in.peek();
-        if(!(tmp.type == TokenType::Keyword && tmp.value == "else")) return nullptr;
+        if(tmp != Token(TokenType::Keyword, "else")) return nullptr;
 
         _in.next();
 
         Token tk = _in.peek();
-        if(tk.type == TokenType::Bracket && tk.value == "{"){
+        if(tk == Token(TokenType::Bracket, "{")){
             return block();
         }
-        if(tk.type == TokenType::Keyword && tk.value == "if"){
+        if(tk == Token(TokenType::Keyword, "if")){
             return if_stmt();
         }
 
@@ -288,7 +286,7 @@ namespace {
 
         _in.next_match(TokenType::Bracket, "(");
         // init 可以是 var 声明或赋值；结尾的 ';' 由 for 自己消费。
-        if(_in.peek().type == TokenType::Keyword && _in.peek().value == "var"){
+        if(_in.peek() == Token(TokenType::Keyword, "var")){
             node->add_child(declare_stmt());
         }else{
             node->add_child(assign_stmt());
@@ -321,7 +319,7 @@ namespace {
         Token tk = _in.next_match(TokenType::Bracket, "(");
         auto node = std::make_unique<FunctionArgs>(tk);
 
-        if(_in.peek().type == TokenType::Bracket && _in.peek().value == ")"){
+        if(_in.peek() == Token(TokenType::Bracket, ")")){
             _in.next();
             return node;
         }
@@ -338,7 +336,7 @@ namespace {
             node->add_child(std::make_unique<Variable>(name));
 
             Token sep = _in.peek();
-            if(sep.type == TokenType::Bracket && sep.value == ")"){
+            if(sep == Token(TokenType::Bracket, ")")){
                 _in.next();
                 break;
             }
@@ -353,7 +351,7 @@ namespace {
         Token tk = _in.next_match(TokenType::Bracket, "(");
         auto node = std::make_unique<FunctionArgs>(tk);
 
-        if(_in.peek().type == TokenType::Bracket && _in.peek().value == ")"){
+        if(_in.peek() == Token(TokenType::Bracket, ")")){
             _in.next();
             return node;
         }
@@ -362,7 +360,7 @@ namespace {
             node->add_child(expr());
 
             Token sep = _in.peek();
-            if(sep.type == TokenType::Bracket && sep.value == ")"){
+            if(sep == Token(TokenType::Bracket, ")")){
                 _in.next();
                 break;
             }
@@ -401,7 +399,7 @@ namespace {
 
         // `return;` 合法，返回 void。
         Token next = _in.peek();
-        const bool empty = next.type == TokenType::Operator && next.value == ";";
+        const bool empty = next == Token(TokenType::Operator, ";");
         if(!empty){
             node->add_child(expr());
         }

@@ -31,7 +31,7 @@ Token ParserInput::next(){
 Token ParserInput::next_match(TokenType type, std::string_view s){
     const std::size_t where = position();
     Token tk = next();
-    if (tk.type != type || tk.value != s){
+    if (tk != Token(type, s)){
         throw ParserException(fmt::format(
             "expected \"{}\" but got \"{}\" at token {}", s, tk.value, where));
     }

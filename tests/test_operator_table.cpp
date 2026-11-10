@@ -112,8 +112,7 @@ TEST_CASE("operator table: 表里的每个符号都能被 lexer 切成同一个 
 
         INFO("symbol = " << std::string(symbol));
         REQUIRE(tokens.size() == 1);
-        REQUIRE(tokens[0].type == TokenType::Operator);
-        REQUIRE(tokens[0].value == symbol);
+        REQUIRE(tokens[0] == Token(TokenType::Operator, symbol));
     };
 
     // 优先级表里的二元符号 + 表外的一元符号，lexer 都得能切出来
@@ -147,8 +146,7 @@ TEST_CASE("operator table: lexer 最长匹配") {
             Lexer lexer{Source{std::string("a") + std::string(separator) + "b"}};
             const std::vector<Token> tokens = lex_all(lexer);
             REQUIRE(tokens.size() == 3);
-            REQUIRE(tokens[1].type == TokenType::Operator);
-            REQUIRE(tokens[1].value == separator);
+            REQUIRE(tokens[1] == Token(TokenType::Operator, separator));
             REQUIRE_FALSE(is_binary(separator));
             REQUIRE_FALSE(is_operator_symbol(separator));
         }
