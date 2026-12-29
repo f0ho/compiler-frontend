@@ -16,7 +16,7 @@ using namespace fa;
 
 namespace{
 
-// Token::value 是指向 Source buffer 的 string_view，所以 Lexer 必须比 AST 活得久。
+// Token::value 自己持有文本，Lexer 不再需要比 AST 活得久。
 struct Parsed{
     explicit Parsed(std::string text)
         : lexer(Lexer{Source{std::move(text)}}),

@@ -37,12 +37,24 @@ void Translator::translate_stmt(const ASTNode& node) {
     }
 }
 
-void Translator::translate_assign_stmt(const ASTNode& /*node*/) {
-    // TODO: lhs = node.child(0)->token() 查表，rhs = translate_expr(*node.child(1))
+void Translator::translate_assign_stmt(const ASTNode& node) {
+    Symbol symbol = _table.create_symbol(node.child(0)->token());
+
+    Symbol addr = translate_expr(*node.child(1));
+    _program.add(TacInstruction{addr, std::nullopt, "=", TacInstructionType::KAssign, symbol});
+
 }
 
-void Translator::translate_declare_stmt(const ASTNode& /*node*/) {
+void Translator::translate_declare_stmt(const ASTNode& node) {
     // TODO: 申请栈偏移，符号入 _table
+    if(_table.exists(node.child(0)->token())){
+        throw std::logic_error(std::string("declared!!"));
+    }
+
+    Symbol symbol = _table.create_symbol(node.child(0)->token());
+    Symbol addr = translate_expr(*node.child(1));
+    _program.add(TacInstruction{addr, std::nullopt, "=", TacInstructionType::KAssign, symbol});
+
 }
 
 void Translator::translate_if_stmt(const ASTNode& /*node*/) {
@@ -60,13 +72,28 @@ void Translator::translate_while_stmt(const ASTNode& /*node*/) {
 Symbol Translator::translate_expr(const ASTNode& node) {
     switch (node.type()) {
         case ASTNodeType::KScalar:
-            return Symbol::create_immediate(node.token());
+            return _table.create_label(node.token());
         case ASTNodeType::KVariable:
-            return Symbol::create_address(node.token());
-        case ASTNodeType::KBinaryExpr:
-        case ASTNodeType::KUnaryExpr:
-            // TODO: 先 translate_expr 左右子，再 emit 一条临时变量的 KAssign
-            throw std::logic_error("Translator::translate_expr: binary/unary expr not implemented yet");
+            return _table.create_symbol(node.token());
+        case ASTNodeType::KBinaryExpr: {
+            // 先翻译两个子表达式（子树的值先算出来），再给本节点发一条三地址码。
+            Symbol lhs = translate_expr(*node.child(0));
+            Symbol rhs = translate_expr(*node.child(1));
+            Symbol n = _table.create_temp();
+
+            _program.add(TacInstruction{lhs, rhs, node.token().value,
+                                        TacInstructionType::KAssign, n});
+            return n;
+        }
+        case ASTNodeType::KUnaryExpr: {
+            // 一元表达式只有 child(0)，没有右操作数。
+            Symbol operand = translate_expr(*node.child(0));
+            Symbol n = _table.create_temp();
+
+            _program.add(TacInstruction{std::nullopt, operand, node.token().value,
+                                        TacInstructionType::KAssign, n});
+            return n;
+        }
         default:
             throw std::logic_error(std::string("Translator::translate_expr: unexpected node ") +
                                    std::string(to_string(node.type())));

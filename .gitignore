@@ -57,3 +57,6 @@ vgcore.*
 # Windows
 Thumbs.db
 desktop.ini
+
+# pi agent 本地工具配置
+.pi-lens.json

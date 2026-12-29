@@ -1,6 +1,8 @@
 #pragma once
-#include<string_view>
+#include<concepts>
 #include<iostream>
+#include<string>
+#include<string_view>
 
 namespace fa{
 enum class TokenType{
@@ -35,13 +37,20 @@ inline std::ostream& operator<<(std::ostream& os, const TokenType& token_type){
     return os;
 }
 
-// 纯数据载体：value 是 string_view，指向 Source 的 buffer，Source 必须比 Token 活得久。
+// 纯数据载体：value 自己持有一份文本（std::string），不再引用 Source 的 buffer。
+// 因此 Token 可以脱离 Lexer/Source 独立存活，也能承载编译期合成的文本
+// （比如 TAC 临时变量名 "t0"），不会出现 string_view 悬空。
 struct Token{
     TokenType type;
-    std::string_view value;
+    std::string value;
 
-    Token(TokenType _type, std::string_view _value) : type(_type), value(_value){}
-    Token() : type(TokenType::End), value(std::string_view{}){}
+    // 接受任何能转成 string_view 的文本（字面量 / std::string / std::string_view），
+    // 内部统一显式构造一份 std::string。
+    template <typename S>
+        requires std::convertible_to<S, std::string_view>
+    Token(TokenType _type, const S& _value) : type(_type), value(_value){}
+
+    Token() : type(TokenType::End){}
 
     friend std::ostream& operator<<(std::ostream& os, const Token& token){
         os << "Token " << token.type << " Value " << token.value;

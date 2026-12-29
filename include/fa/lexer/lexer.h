@@ -12,8 +12,7 @@
 namespace fa{
 
 // 词法分析器：把 Source 切成 Token 流。
-// 注意：返回的 Token::value 指向 Lexer 内部的 Source buffer，
-//       所以 Lexer 必须在 Token 的使用期间保持存活。
+// Token::value 自己持有文本，不引用 Source 的 buffer，所以 Token 可以比 Lexer 活得久。
 class Lexer{
 public:
     explicit Lexer(Source source);

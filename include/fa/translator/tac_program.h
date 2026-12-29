@@ -9,14 +9,14 @@
 
 namespace fa{
     struct TacProgram{
-        std::vector<std::unique_ptr<TacInstruction>> instructions;
+        std::vector<TacInstruction> instructions;
         int labelCounter = 0;
         StaticSymbolTable table;
 
 
         public:
-        void add(std::unique_ptr<TacInstruction> instruction){
-            instructions.push_back(std::move(instruction));
+        void add(TacInstruction instruction){
+            instructions.push_back(instruction);
         }
 
     };
